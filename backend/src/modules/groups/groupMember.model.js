@@ -66,6 +66,8 @@ const memberSchema = new mongoose.Schema(
     },
     confirmedAt: Date,
     leftAt: Date,
+    // Set when a store privacy request removed the shippingAddress snapshot.
+    redactedAt: Date,
   },
   { timestamps: true },
 );

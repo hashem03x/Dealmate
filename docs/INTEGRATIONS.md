@@ -76,8 +76,33 @@ authoritative ids, never from the pasted URL.
 * **Tracking**: `order.fulfillments.trackingInfo`, triggered by `orders/*` and `fulfillments/*` webhooks;
   DealMate re-reads the order from the API instead of trusting payloads. Per-order status never moves
   backwards on stale data.
-* **Webhooks**: `POST /api/webhooks/shopify`, HMAC-SHA256 (base64) verified, deduplicated by
-  `X-Shopify-Event-Id`. Compliance topics are handled (`shop/redact` wipes credentials).
+* **Webhooks**: `POST /api/webhooks/shopify`, HMAC-SHA256 (base64) of the raw body with the app's client
+  secret (`SHOPIFY_API_SECRET`), constant-time compared; missing/invalid signature → 401. Deduplicated by
+  `X-Shopify-Event-Id` / `X-Shopify-Webhook-Id`; a request is answered 200 only after it was processed and
+  recorded (failures → 500, Shopify retries).
+* **Mandatory privacy compliance webhooks** (`compliance.service.js`), subscribed app-wide in
+  `shopify.app.toml` at `https://dealmatebackend-one.vercel.app/api/webhooks/shopify`. The shop in the
+  signed body must match `X-Shopify-Shop-Domain` (else 400); unknown shops are acknowledged with 200.
+  DealMate stores no Shopify customer ids, so a customer is matched **inside the requesting store only**
+  by the store's order ids (`orders_requested` / `orders_to_redact`), contact email and phone.
+  * `customers/data_request` — compiles that store's records for the customer (customer orders with
+    contact + shipping snapshot, lines and amounts; group-membership address snapshots; shipments) into
+    a report stored **encrypted** in `ComplianceRequest`. Operations read it with
+    `GET /api/admin/compliance-requests/:id/report` (admin only, audited, `no-store`) and send it to the
+    merchant. Nothing is exposed publicly.
+  * `customers/redact` — removes `contact` and `shippingAddress` from the matching customer orders and
+    the address snapshot from their group memberships (`redactedAt` set). Kept for accounting/tax
+    retention: amounts, lines, statuses, the store's order reference, payments, commissions. DealMate
+    user accounts and address books are never touched (the user's own relationship with DealMate).
+    Orders still in progress are redacted too and counted in `inFlightOrders` for follow-up.
+  * `shop/redact` — same end state as `app/uninstalled` (connection revoked, group buying off, open
+    groups cancelled), deletes stored credentials/tokens/webhook secret, removes personal data from all of
+    the store's customer orders and memberships, and purges earlier export reports. The `Store` record
+    and financial records remain (referenced by orders and commissions).
+  * All three are idempotent; `GET /api/admin/compliance-requests` lists requests without personal data.
+  * Publish the subscription: fill `client_id` in `shopify-app/shopify.app.toml`, then
+    `cd shopify-app && shopify app deploy` (Shopify CLI 5.1). Test a delivery:
+    `shopify app webhook trigger --topic customers/redact --address https://dealmatebackend-one.vercel.app/api/webhooks/shopify --client-secret <client secret>`.
 * **OAuth**: HMAC-verified callback; `state` is single-use, expires in 10 minutes, and must match a
   cookie set on the installing browser (install-CSRF protection).
 * **Tokens**: expiring offline tokens (`expiring=1`), refreshed automatically; with several API

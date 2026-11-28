@@ -12,6 +12,7 @@ import { closeGroup } from '../groups/groups.service.js';
 import { publicGroup } from '../groups/groups.view.js';
 import { refreshIntegrationHealth } from '../integrations/health.service.js';
 import { issueWooConnectionCode } from '../integrations/integrations.routes.js';
+import { ComplianceRequest } from '../integrations/complianceRequest.model.js';
 import { WebhookEvent } from '../integrations/webhookEvent.model.js';
 import { CustomerOrder, GroupOrder } from '../orders/order.models.js';
 import { evaluateReadiness } from '../stores/readiness.service.js';
@@ -241,6 +242,31 @@ router.get(
         createdAt: e.createdAt,
       })),
     });
+  }),
+);
+
+// ---- Store privacy requests (Shopify compliance webhooks) ----
+router.get(
+  '/compliance-requests',
+  validate({ query: z.object({ store: z.string().regex(/^[a-f0-9]{24}$/).optional() }) }),
+  asyncHandler(async (req, res) => {
+    const filter = req.validQuery.store ? { store: req.validQuery.store } : {};
+    const list = await ComplianceRequest.find(filter).sort({ createdAt: -1 }).limit(200);
+    res.json({ requests: list.map((r) => r.toOps()) });
+  }),
+);
+
+/** Decrypted customers/data_request report, for delivery to the merchant. Every read is audited. */
+router.get(
+  '/compliance-requests/:id/report',
+  validate({ params: idParams }),
+  asyncHandler(async (req, res) => {
+    const r = await ComplianceRequest.findById(req.params.id).select('+reportEnc');
+    if (!r || r.topic !== 'customers/data_request') throw notFound('Report');
+    if (!r.reportEnc) throw conflict('REPORT_PURGED', 'This report was removed after the store requested deletion of its data.');
+    await audit({ actorType: 'admin', actor: req.user._id, action: 'privacy.report_viewed', entityType: 'ComplianceRequest', entityId: r._id });
+    res.set('Cache-Control', 'no-store');
+    res.json({ request: r.toOps(), report: r.getReport() });
   }),
 );
 

@@ -1,9 +1,10 @@
-# DealMate Shopify app configuration (deploy with `shopify app deploy`).
-# Replace the placeholders with values from the Shopify Partner Dashboard and your API host.
+# DealMate Shopify app configuration. Publish with the Shopify CLI (see docs/INTEGRATIONS.md → Shopify):
+#   cd shopify-app && shopify app deploy
+# client_id: the app's Client ID from the Shopify Dev Dashboard (public value, not the secret).
 
-client_id = "REPLACE_WITH_SHOPIFY_API_KEY"
+client_id = "REPLACE_WITH_SHOPIFY_CLIENT_ID"
 name = "DealMate"
-application_url = "https://api.REPLACE_WITH_DOMAIN/api/integrations/shopify/install"
+application_url = "https://dealmatebackend-one.vercel.app/api/integrations/shopify/install"
 embedded = false
 
 [access_scopes]
@@ -12,15 +13,16 @@ scopes = "read_products,read_inventory,read_discounts,read_metaobjects,write_met
 use_legacy_install_flow = true
 
 [auth]
-redirect_urls = ["https://api.REPLACE_WITH_DOMAIN/api/integrations/shopify/callback"]
+redirect_urls = ["https://dealmatebackend-one.vercel.app/api/integrations/shopify/callback"]
 
 [webhooks]
 api_version = "2026-10"
 
-  # Mandatory privacy compliance topics for public apps.
+  # Mandatory privacy compliance topics for public apps. Signed with the app's client secret
+  # (SHOPIFY_API_SECRET) and handled by backend/src/modules/integrations/compliance.service.js.
   [[webhooks.subscriptions]]
   compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
-  uri = "https://api.REPLACE_WITH_DOMAIN/api/webhooks/shopify"
+  uri = "https://dealmatebackend-one.vercel.app/api/webhooks/shopify"
 
 # Order / fulfilment / uninstall topics are registered per shop at install time
 # (see backend/src/modules/integrations/shopify/oauth.js) so the readiness probe can verify them.

@@ -94,6 +94,9 @@ const customerOrderSchema = new mongoose.Schema(
     },
     submission: { attempts: { type: Number, default: 0 }, lastError: String, lastAttemptAt: Date },
     lastSyncedAt: Date,
+    // Set when a store privacy request (e.g. Shopify customers/redact, shop/redact) removed the personal
+    // data above (shippingAddress, contact). Amounts, lines and references are kept as financial records.
+    redactedAt: Date,
   },
   { timestamps: true },
 );

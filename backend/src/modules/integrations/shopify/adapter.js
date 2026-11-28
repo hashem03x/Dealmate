@@ -474,6 +474,8 @@ export const shopifyAdapter = {
       type,
       externalOrderId,
       shopDomain: String(headers['x-shopify-shop-domain'] ?? '').toLowerCase(),
+      // Privacy requests need the body (customer/order ids). Never logged or persisted as-is.
+      ...(type === 'COMPLIANCE' ? { payload: body && typeof body === 'object' ? body : {} } : {}),
     };
   },
 };

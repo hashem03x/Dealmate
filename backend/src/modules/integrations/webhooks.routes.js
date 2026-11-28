@@ -3,11 +3,11 @@ import mongoose from 'mongoose';
 import { logger } from '../../config/logger.js';
 import { randomToken } from '../../utils/crypto.js';
 import { asyncHandler } from '../../utils/errors.js';
-import { audit } from '../audit/audit.js';
 import { advanceGroup, handleStoreEvent } from '../orders/fulfillment.service.js';
 import { applyProviderEvent } from '../payments/payments.service.js';
 import { getPaymentProvider } from '../payments/providers/index.js';
 import { StoreIntegration } from '../stores/storeIntegration.model.js';
+import { handleComplianceEvent } from './compliance.service.js';
 import { getAdapter } from './registry.js';
 import { consumeNonce } from './usedNonce.model.js';
 import { WebhookEvent } from './webhookEvent.model.js';
@@ -52,11 +52,7 @@ async function processStoreEvent(source, { integration, evt }) {
   try {
     let status = 'IGNORED';
     if (evt.type === 'COMPLIANCE') {
-      if (evt.topic === 'shop/redact') {
-        await StoreIntegration.updateOne({ _id: integration._id }, { $unset: { credentialsEnc: 1, webhookSecretEnc: 1 }, $set: { connectionStatus: 'REVOKED' } });
-        await audit({ actorType: 'integration', action: 'integration.redacted', entityType: 'Store', entityId: integration.store });
-      }
-      status = 'PROCESSED';
+      status = await handleComplianceEvent(integration, evt);
     } else {
       status = await handleStoreEvent(integration.store, evt);
     }
@@ -81,6 +77,13 @@ router.post(
     }
     const evt = adapter.parseWebhook({ rawBody, headers });
     if (!evt.eventId) return res.status(400).json({ error: { code: 'MISSING_EVENT_ID', message: 'Missing event id.' } });
+    // Privacy requests name the shop in the signed body too; both must agree before anything is touched.
+    if (evt.type === 'COMPLIANCE') {
+      const bodyDomain = typeof evt.payload.shop_domain === 'string' ? evt.payload.shop_domain.toLowerCase() : '';
+      if (!evt.shopDomain || !bodyDomain || bodyDomain !== evt.shopDomain) {
+        return res.status(400).json({ error: { code: 'SHOP_MISMATCH', message: 'Shop identity does not match.' } });
+      }
+    }
     const integration = await StoreIntegration.findOne({ platform: 'shopify', externalShopId: evt.shopDomain });
     if (!integration) return res.status(200).json({ ok: true }); // unknown shop: acknowledge, nothing to do
     res.status(await processStoreEvent('shopify', { integration, evt })).json({ ok: true });
