@@ -16,7 +16,7 @@ Shared state lives in MongoDB only — no Redis is required:
 | Realtime fan-out | `@socket.io/mongo-adapter` over a capped collection + change streams |
 | Job de-duplication | MongoDB leases (`jobs/jobLock.js`) + per-entity atomic transitions |
 | Shopify token refresh | MongoDB lease per store (refresh tokens rotate) |
-| Uploads | S3-compatible object storage (`utils/storage.js`) |
+| Uploads | S3-compatible object storage (`utils/storage.js`); temporary local-disk mode, see below |
 
 ## Requirements
 
@@ -57,8 +57,9 @@ care as the database. Rotating it requires a re-encryption script (not yet writt
 | `WORKER_ROLE` | ✓ | `api` / `worker` / `all` |
 | `RATE_LIMIT_STORE` | | must be `mongo` in production (default) |
 | `REALTIME_ADAPTER` | | must be `mongo` in production (default) |
-| `STORAGE_DRIVER` | ✓ | must be `s3` in production |
-| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` | ✓ | object storage |
+| `STORAGE_DRIVER` | ✓ | must be set explicitly in production: `s3` (permanent) or `local` (temporary, see below) |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` | with `s3` | object storage |
+| `UPLOAD_DIR` | | `local` driver only; default `./uploads`, or `<os tmpdir>/dealmate-uploads` on Vercel |
 | `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | | provider-specific (R2/MinIO need endpoint) |
 | `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` | for Shopify | Partner Dashboard → app → client credentials |
 | `SHOPIFY_API_VERSION` | | default `2026-10`; review quarterly |
@@ -69,9 +70,28 @@ care as the database. Rotating it requires a re-encryption script (not yet writt
 | `ENABLE_SANDBOX_STORE` | | must be unset/false in production |
 
 **The server refuses to start in production** when: secrets are missing; `ENABLE_SANDBOX_STORE=true`;
-storage is not `s3`; rate limiting or realtime is not `mongo`; the replica-set requirement is disabled;
+`STORAGE_DRIVER` is not set explicitly (or is `s3` without its credentials); rate limiting or realtime is not `mongo`; the replica-set requirement is disabled;
 a CORS origin is not https; or `PAYMENT_PROVIDER` names an unknown or unconfigured provider. Any sandbox
 store found in a production database is switched off at startup.
+
+### Temporary: local upload storage in production (no S3)
+
+Until a bucket is configured, production can run with `STORAGE_DRIVER=local` (set explicitly; the server
+logs a warning at startup). Uploads (currently only profile avatars) are written to `UPLOAD_DIR` and
+served by the API at `/uploads/...`. On Vercel `UPLOAD_DIR` defaults to `/tmp/dealmate-uploads`, the only
+writable location.
+
+**These files are not persistent.** They are lost on every redeploy and whenever an instance is recycled,
+and they are not shared between instances: an avatar uploaded on one instance returns 404 from another.
+Users whose file is gone fall back to their initials (the frontend handles a broken image). The database
+keeps the stale `avatarPath`; the user fixes it by uploading again. Nothing else in the app depends on
+uploaded files.
+
+If the web app is served from a different origin than the API, set `VITE_ASSET_ORIGIN` in the frontend
+build to the API origin so relative `/uploads/...` URLs resolve to the API.
+
+To restore permanent storage: set `STORAGE_DRIVER=s3` and the four S3 variables. Avatars uploaded while on
+local storage will need to be uploaded again.
 
 ---
 

@@ -72,9 +72,22 @@ export function createApp() {
   app.use('/api', orderRoutes);
 
   const staticOpts = { maxAge: '7d', fallthrough: false, index: false, dotfiles: 'deny' };
-  // Local uploads only in development; production uses object storage (STORAGE_DRIVER=s3).
-  if (config.STORAGE_DRIVER === 'local') app.use('/uploads', express.static(path.resolve(config.UPLOAD_DIR), staticOpts));
-  if (!config.isProd) app.use('/sandbox-assets', express.static(path.resolve(here, '../sandbox-assets'), staticOpts));
+  // `fallthrough: false` reports a missing file as an unexposed 404 error; answer it as a plain 404
+  // instead of letting the generic handler turn it into a 500.
+  const staticNotFound = (err, req, res, next) => (err?.status === 404 ? notFoundHandler(req, res) : next(err));
+  // Local-driver uploads (development, or a temporary non-persistent production setup). Avatars are
+  // public images, so allow them to be embedded by the web app even when it is served from another site.
+  if (config.STORAGE_DRIVER === 'local') {
+    app.use(
+      '/uploads',
+      express.static(path.resolve(config.UPLOAD_DIR), {
+        ...staticOpts,
+        setHeaders: (res) => res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'),
+      }),
+      staticNotFound,
+    );
+  }
+  if (!config.isProd) app.use('/sandbox-assets', express.static(path.resolve(here, '../sandbox-assets'), staticOpts), staticNotFound);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

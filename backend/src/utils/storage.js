@@ -5,7 +5,9 @@ import { config } from '../config/env.js';
 
 /**
  * Object storage for user uploads.
- *   local – files under UPLOAD_DIR served at /uploads (development only; refused in production)
+ *   local – files under UPLOAD_DIR served at /uploads. Intended for development; allowed in production
+ *           only when STORAGE_DRIVER=local is set explicitly, as a temporary, NON-persistent setup
+ *           (on Vercel UPLOAD_DIR defaults to the OS temp dir, which is wiped when instances recycle).
  *   s3    – any S3-compatible service (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces, …).
  *           Objects are public-read through STORAGE_PUBLIC_BASE_URL (bucket policy/CDN), credentials
  *           stay on the server.

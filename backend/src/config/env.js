@@ -1,5 +1,7 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
 import { z } from 'zod';
 
 const bool = (def) =>
@@ -81,7 +83,8 @@ const schema = z.object({
   S3_FORCE_PATH_STYLE: bool(false),
   STORAGE_PUBLIC_BASE_URL: z.string().url().optional(),
 
-  UPLOAD_DIR: z.string().default('uploads'),
+  // Local-driver directory. Default: ./uploads, or <os tmpdir>/dealmate-uploads on Vercel (only /tmp is writable there).
+  UPLOAD_DIR: z.string().optional(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -104,7 +107,9 @@ if (isProd) {
   }
   const refuse = [];
   if (env.ENABLE_SANDBOX_STORE) refuse.push('ENABLE_SANDBOX_STORE cannot be enabled in production');
-  if (env.STORAGE_DRIVER !== 's3') refuse.push('STORAGE_DRIVER must be "s3" in production (local disk is not shared between instances)');
+  // Local storage is tolerated in production only as an explicit, temporary choice: files live on one
+  // instance's disk (ephemeral on serverless hosts) and are not shared between instances.
+  if (!rawEnv.STORAGE_DRIVER) refuse.push('STORAGE_DRIVER must be set explicitly in production ("s3", or "local" for temporary non-persistent storage)');
   if (env.RATE_LIMIT_STORE !== 'mongo') refuse.push('RATE_LIMIT_STORE must be "mongo" in production');
   if (env.REALTIME_ADAPTER !== 'mongo') refuse.push('REALTIME_ADAPTER must be "mongo" in production');
   if (!env.MONGODB_REQUIRE_REPLICA_SET) refuse.push('MONGODB_REQUIRE_REPLICA_SET cannot be disabled in production');
@@ -120,6 +125,14 @@ if (env.STORAGE_DRIVER === 's3') {
     console.error(`STORAGE_DRIVER=s3 requires: ${missing.join(', ')}`);
     process.exit(1);
   }
+}
+
+env.UPLOAD_DIR ??= process.env.VERCEL ? path.join(os.tmpdir(), 'dealmate-uploads') : 'uploads';
+if (isProd && env.STORAGE_DRIVER === 'local') {
+  console.warn(
+    `[storage] STORAGE_DRIVER=local in production: uploads are written to ${path.resolve(env.UPLOAD_DIR)} and are NOT persistent ` +
+      '(lost on redeploy/instance recycle, not shared between instances). Configure STORAGE_DRIVER=s3 for permanent storage.',
+  );
 }
 
 // Development/test fallbacks are generated per process so nothing secret is ever committed.
