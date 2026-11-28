@@ -731,6 +731,7 @@ const en = {
     DOMAIN_TAKEN: 'A store with one of these domains is already registered.',
     NOT_SUPPORTED: 'That isn’t supported for this store.',
     INTERNAL_ERROR: 'Something went wrong on our side. Please try again.',
+    SERVICE_UNAVAILABLE: 'DealMate is temporarily unavailable. Please try again in a moment.',
     NETWORK: 'You appear to be offline. Check your connection and try again.',
   },
   validation: {

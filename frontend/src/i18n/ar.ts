@@ -756,6 +756,7 @@ const ar = {
     DOMAIN_TAKEN: 'فيه متجر متسجل بدومين من دول.',
     NOT_SUPPORTED: 'ده مش مدعوم للمتجر ده.',
     INTERNAL_ERROR: 'حصلت مشكلة عندنا. جرّب تاني.',
+    SERVICE_UNAVAILABLE: 'DealMate مش متاح دلوقتي. جرّب تاني كمان شوية.',
     NETWORK: 'شكلك مش متصل بالإنترنت. اتأكد من النت وجرّب تاني.',
   },
   validation: {

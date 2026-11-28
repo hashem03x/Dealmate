@@ -22,6 +22,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Origin of the DealMate API (and its Socket.IO endpoint). Empty = same origin as the web app (dev proxy). */
+export const API_ORIGIN: string = import.meta.env.VITE_DEV_API_ORIGIN ?? '';
+
 let accessToken: string | null = null;
 const SESSION_HINT = 'dm_has_session';
 type SessionListener = (event: 'expired') => void;
@@ -102,7 +105,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
 
   let res: Response;
   try {
-    res = await fetch(`${import.meta.env.VITE_DEV_API_ORIGIN}/api${path}`, {
+    res = await fetch(`${API_ORIGIN}/api${path}`, {
       method,
       headers,
       body: opts.formData ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),

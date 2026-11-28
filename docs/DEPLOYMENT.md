@@ -79,12 +79,20 @@ store found in a production database is switched off at startup.
 | Entry | Used by | What it runs |
 |---|---|---|
 | `backend/src/server.js` (`npm start` / `npm run dev`) | local development, VMs/containers | `listen()`, Socket.IO, background scheduler (per `WORKER_ROLE`) |
-| default export of `backend/src/app.js` | Vercel (zero-config Express: the file at a recognised path that imports `express`) | request handling only; MongoDB connects lazily on the first request and is reused by warm instances |
+| default export of `backend/src/app.js` | Vercel (zero-config Express: the file at a recognised path that imports `express`) | an `http.Server` with Express + Socket.IO; MongoDB and the realtime adapter initialise lazily on the first request/handshake and are reused by warm instances |
 
-Both share `backend/src/bootstrap.js` (database connection, integrations, payment validation). On Vercel
-there is **no Socket.IO and no background scheduler**: realtime pushes are skipped, and reservation
-expiry / group lifecycle jobs need a separate long-running worker (`WORKER_ROLE=worker`) or a scheduled
-trigger. Vercel also ignores `express.static()`, so `STORAGE_DRIVER=local` uploads cannot be served there.
+Both share `backend/src/bootstrap.js` (database connection, integrations, payment validation).
+
+**Realtime on Vercel** uses Vercel Functions' native WebSocket support (public beta, requires Fluid
+Compute — on by default for new projects). The web app connects to `VITE_DEV_API_ORIGIN` with the
+WebSocket transport only (Vercel has no sticky sessions, so long-polling cannot work). Each connection is
+closed when the function reaches its maximum duration (300 s on Hobby); the client reconnects
+automatically and refetches its data. Events cross instances through the MongoDB adapter
+(`REALTIME_ADAPTER=mongo`).
+
+**No background scheduler runs on Vercel**: reservation expiry / group lifecycle jobs need a separate
+long-running worker (`WORKER_ROLE=worker`) or a scheduled trigger. Vercel also ignores `express.static()`,
+so `STORAGE_DRIVER=local` uploads cannot be served there.
 
 ### Temporary: local upload storage in production (no S3)
 

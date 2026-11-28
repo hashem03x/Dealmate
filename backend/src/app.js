@@ -1,3 +1,4 @@
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cookieParser from 'cookie-parser';
@@ -19,6 +20,7 @@ import integrationRoutes from './modules/integrations/integrations.routes.js';
 import webhookRoutes from './modules/integrations/webhooks.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import pushRoutes from './modules/notifications/push.routes.js';
+import { attachRealtimeLazily } from './modules/notifications/realtime.js';
 import orderRoutes from './modules/orders/orders.routes.js';
 import { paymentsAvailable } from './modules/payments/providers/index.js';
 import userRoutes from './modules/users/users.routes.js';
@@ -120,12 +122,29 @@ export function createApp({ ready } = {}) {
  * Vercel entry point. Vercel's zero-config Express support selects this file (it is the module at a
  * recognised path that imports `express`) and requires a default export that is a function or server.
  *
- * The app is created on first use, so importing this module (tests, src/server.js) has no side effects.
- * No `listen()`, Socket.IO or background scheduler runs here: serverless instances only handle requests.
- * Local development and long-running hosts use src/server.js instead.
+ * On Vercel the default export is an http.Server with Socket.IO attached: Vercel Functions serve
+ * WebSocket upgrades only when the server itself is the default export. MongoDB connects lazily on the
+ * first request/handshake and is reused by warm instances. Vercel calls listen(); this module never does.
+ * No background scheduler runs here.
+ *
+ * Elsewhere (tests, src/server.js) the default export is a plain request handler and nothing is created
+ * at import time, so long-running hosts keep a single Socket.IO gateway (attached by src/server.js).
  */
+export function createServerlessServer() {
+  let app;
+  const server = http.createServer((req, res) => {
+    app ??= createApp({ ready });
+    app(req, res);
+  });
+  // Gates both socket handshakes and HTTP requests: DB connection + cross-instance realtime adapter.
+  const ready = attachRealtimeLazily(server, initialize);
+  return server;
+}
+
 let serverlessApp;
-export default function vercelHandler(req, res) {
+function requestHandler(req, res) {
   serverlessApp ??= createApp({ ready: initialize });
   return serverlessApp(req, res);
 }
+
+export default process.env.VERCEL ? createServerlessServer() : requestHandler;
