@@ -102,7 +102,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
 
   let res: Response;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${import.meta.env.VITE_DEV_API_ORIGIN}/api${path}`, {
       method,
       headers,
       body: opts.formData ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
