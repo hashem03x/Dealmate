@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "DealMate",
+  "short_name": "DealMate",
+  "description": "بدل ما تشتري لوحدك، اتجمع مع ناس تانية وخدوا العرض مع بعض — وكل واحد يستلم طلبه على عنوانه.",
+  "lang": "ar-EG",
+  "dir": "rtl",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#F2F3EF",
+  "background_color": "#F2F3EF",
+  "categories": ["shopping", "lifestyle"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "اعمل جروب", "short_name": "اعمل جروب", "url": "/start", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "طلباتي", "short_name": "طلباتي", "url": "/orders", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,26 @@
+# DealMate Shopify app configuration (deploy with `shopify app deploy`).
+# Replace the placeholders with values from the Shopify Partner Dashboard and your API host.
+
+client_id = "REPLACE_WITH_SHOPIFY_API_KEY"
+name = "DealMate"
+application_url = "https://api.REPLACE_WITH_DOMAIN/api/integrations/shopify/install"
+embedded = false
+
+[access_scopes]
+# Keep in sync with SHOPIFY_SCOPES in backend/.env
+scopes = "read_products,read_inventory,read_discounts,read_metaobjects,write_metaobject_definitions,write_draft_orders,read_orders,write_orders,write_payment_terms,read_fulfillments"
+use_legacy_install_flow = true
+
+[auth]
+redirect_urls = ["https://api.REPLACE_WITH_DOMAIN/api/integrations/shopify/callback"]
+
+[webhooks]
+api_version = "2026-10"
+
+  # Mandatory privacy compliance topics for public apps.
+  [[webhooks.subscriptions]]
+  compliance_topics = ["customers/data_request", "customers/redact", "shop/redact"]
+  uri = "https://api.REPLACE_WITH_DOMAIN/api/webhooks/shopify"
+
+# Order / fulfilment / uninstall topics are registered per shop at install time
+# (see backend/src/modules/integrations/shopify/oauth.js) so the readiness probe can verify them.

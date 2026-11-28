@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Arabic-first: lang/dir are corrected before first paint for users who chose English. -->
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      try {
+        if (localStorage.getItem('dm_lang') === 'en') {
+          document.documentElement.lang = 'en';
+          document.documentElement.dir = 'ltr';
+        }
+      } catch (e) {}
+    </script>
+    <title>DealMate</title>
+    <meta name="description" content="بدل ما تشتري لوحدك، اتجمع مع ناس تانية وخدوا العرض مع بعض — وكل واحد يستلم طلبه على عنوانه." />
+    <meta name="theme-color" content="#F2F3EF" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <!-- iOS: home-screen icon and standalone appearance -->
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="DealMate" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      /* Shown until the app mounts (also the visual "splash" in installed mode). */
+      #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #f2f3ef; }
+      #boot svg { width: 72px; height: 72px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div id="boot" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0B6E63" /><rect x="13" y="22" width="10" height="20" rx="3" fill="#fff" /><rect x="27" y="22" width="10" height="20" rx="3" fill="#fff" /><rect x="41.75" y="22.75" width="8.5" height="18.5" rx="2.5" fill="none" stroke="#E9A23B" stroke-width="2.5" stroke-dasharray="4 3" /></svg>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

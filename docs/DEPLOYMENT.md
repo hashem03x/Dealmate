@@ -1,0 +1,182 @@
+# Deployment
+
+DealMate is a modular monolith. One codebase runs in three roles, selected with `WORKER_ROLE`:
+
+| Role | What it runs | Scale |
+|---|---|---|
+| `api` | HTTP API + Socket.IO | horizontally, behind a load balancer |
+| `worker` | background jobs (reservation expiry, lifecycle, open-group revalidation, integration health) | 1+ (jobs take cluster-wide leases) |
+| `all` | both | single-process deployments and local development |
+
+Shared state lives in MongoDB only — no Redis is required:
+
+| Concern | Mechanism |
+|---|---|
+| Rate limiting | MongoDB fixed-window store (`middleware/mongoRateLimitStore.js`), shared by all instances |
+| Realtime fan-out | `@socket.io/mongo-adapter` over a capped collection + change streams |
+| Job de-duplication | MongoDB leases (`jobs/jobLock.js`) + per-entity atomic transitions |
+| Shopify token refresh | MongoDB lease per store (refresh tokens rotate) |
+| Uploads | S3-compatible object storage (`utils/storage.js`) |
+
+## Requirements
+
+* Node.js ≥ 20.11 (developed and tested on Node 26).
+* MongoDB **replica set** (MongoDB Atlas or self-hosted ≥ 6). Transactions and change streams are
+  required; the API refuses to start on a standalone server.
+* S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, DigitalOcean Spaces…) with public-read access
+  through a CDN/base URL for `avatars/*`.
+* HTTPS for the app and API (Shopify and the WooCommerce plugin refuse plain HTTP).
+
+## Secrets
+
+Generate once per environment and store in your secret manager — never in the repository, never in
+`.env.example`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"     # JWT_ACCESS_SECRET
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"  # CREDENTIALS_ENCRYPTION_KEY
+```
+
+`CREDENTIALS_ENCRYPTION_KEY` encrypts store credentials (AES-256-GCM). Losing or changing it makes every
+stored Shopify token / WooCommerce secret unreadable (stores must reconnect). Back it up with the same
+care as the database. Rotating it requires a re-encryption script (not yet written).
+
+## Environment variables
+
+| Variable | Required in prod | Notes |
+|---|---|---|
+| `NODE_ENV` | `production` | enables the production safety checks below |
+| `PORT` | | default 4000 |
+| `PUBLIC_API_URL` | ✓ | e.g. `https://api.dealmate.example` (used in OAuth/webhook URLs) |
+| `PUBLIC_APP_URL` | ✓ | e.g. `https://dealmate.example` (links in emails) |
+| `CORS_ORIGINS` | ✓ | comma-separated https origins of the web app |
+| `TRUST_PROXY` | ✓ | number of proxies in front of the API (correct client IPs for rate limits) |
+| `MONGODB_URI` | ✓ | replica-set URI |
+| `JWT_ACCESS_SECRET` | ✓ | ≥ 32 chars |
+| `CREDENTIALS_ENCRYPTION_KEY` | ✓ | 32 bytes, base64 |
+| `WORKER_ROLE` | ✓ | `api` / `worker` / `all` |
+| `RATE_LIMIT_STORE` | | must be `mongo` in production (default) |
+| `REALTIME_ADAPTER` | | must be `mongo` in production (default) |
+| `STORAGE_DRIVER` | ✓ | must be `s3` in production |
+| `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `STORAGE_PUBLIC_BASE_URL` | ✓ | object storage |
+| `S3_REGION`, `S3_ENDPOINT`, `S3_FORCE_PATH_STYLE` | | provider-specific (R2/MinIO need endpoint) |
+| `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET` | for Shopify | Partner Dashboard → app → client credentials |
+| `SHOPIFY_API_VERSION` | | default `2026-10`; review quarterly |
+| `SHOPIFY_SCOPES` | | must match `shopify-app/shopify.app.toml` |
+| `PAYMENT_PROVIDER` | | `none` until a payment model is approved (see below) |
+| `RESERVATION_HOLD_MINUTES`, `GROUP_MIN/MAX_DURATION_HOURS`, `PAYMENT_WINDOW_HOURS`, `FULL_GROUP_MAX_WAIT_HOURS`, `OPEN_GROUP_REVALIDATE_MINUTES`, `INTEGRATION_HEALTH_MAX_AGE_MINUTES` | | business timing; defaults documented in `.env.example` |
+| `REQUIRE_VERIFIED_EMAIL`, `SMTP_URL`, `MAIL_FROM` | | email provider not chosen yet |
+| `ENABLE_SANDBOX_STORE` | | must be unset/false in production |
+
+**The server refuses to start in production** when: secrets are missing; `ENABLE_SANDBOX_STORE=true`;
+storage is not `s3`; rate limiting or realtime is not `mongo`; the replica-set requirement is disabled;
+a CORS origin is not https; or `PAYMENT_PROVIDER` names an unknown or unconfigured provider. Any sandbox
+store found in a production database is switched off at startup.
+
+---
+
+## 1. Local development
+
+```bash
+cd backend && npm install && cp .env.example .env
+# fill JWT_ACCESS_SECRET + CREDENTIALS_ENCRYPTION_KEY; set ENABLE_SANDBOX_STORE=true to try flows
+npm run dev:db          # local MongoDB replica set (downloads mongod; no install needed)
+npm run seed:sandbox    # development sandbox store
+npm run dev             # API (WORKER_ROLE=all) on :4000
+cd ../frontend && npm install && npm run dev   # http://localhost:5173
+```
+
+Local uploads use `STORAGE_DRIVER=local` (files under `backend/uploads`). Emails are written to the API log.
+
+## 2. Staging
+
+Mirror production (replica set, S3 bucket, https, `NODE_ENV=production`) with **separate** secrets,
+database, bucket, Shopify development store and WordPress staging site. Run at least two `api`
+instances and one `worker` to exercise the multi-instance paths. See the staging checklist in
+`docs/STAGING_CHECKLIST.md`.
+
+## 3. Production
+
+### Backend
+* Build: none (plain Node ESM). Install with `npm ci --omit=dev` in `backend/`.
+* Start: `node src/server.js` with `WORKER_ROLE=api` (n instances) and `WORKER_ROLE=worker` (1–2 instances).
+* Health: `GET /api/health` (liveness), `GET /api/health/ready` (database reachable) for the load balancer.
+* Graceful shutdown on SIGTERM (stops jobs, closes sockets, drains HTTP, closes the DB).
+
+### Frontend
+* `cd frontend && npm ci && npm run build` → static files in `frontend/dist/`.
+* Serve from a CDN/static host with SPA fallback to `index.html`.
+* Same site as the API (e.g. `dealmate.example` + `api.dealmate.example`, or path routing `/api` on
+  one domain): the refresh cookie is `SameSite=Strict`, `Secure`, `HttpOnly`, path `/api/auth`.
+* If assets (uploads) are served from another origin, set `VITE_ASSET_ORIGIN` at build time.
+
+### Routing / load balancer
+* `/api/*` → api instances. `/socket.io/*` → api instances with WebSocket upgrade enabled.
+* Socket.IO long-polling needs **sticky sessions**; alternatively allow WebSocket only.
+* Terminate TLS at the load balancer; set `TRUST_PROXY` to the number of proxy hops.
+
+### Webhook URLs to register
+| Source | URL |
+|---|---|
+| Shopify (orders, fulfillments, refunds, uninstall — registered per shop at install) | `https://<api>/api/webhooks/shopify` |
+| Shopify compliance topics (in `shopify.app.toml`) | `https://<api>/api/webhooks/shopify` |
+| WooCommerce plugin (returned to the plugin on connect) | `https://<api>/api/webhooks/woocommerce/<integrationId>` |
+| Payment provider (when approved) | `https://<api>/api/webhooks/payments/<provider>` |
+
+### Shopify app
+1. Create the app in the Partner Dashboard; set `SHOPIFY_API_KEY` / `SHOPIFY_API_SECRET` in the
+   secret manager (never in `.env.example`).
+2. Fill the placeholders in `shopify-app/shopify.app.toml` (API host) and deploy it with Shopify CLI.
+3. Install URL for merchants: `https://<api>/api/integrations/shopify/install?shop=<shop>.myshopify.com`.
+4. Public apps must use expiring offline tokens (implemented: `expiring=1`, automatic refresh).
+
+### WooCommerce plugin
+Zip `woocommerce-plugin/dealmate-for-woocommerce/` and distribute it to merchants. Requirements: WordPress
+≥ 6.4, WooCommerce ≥ 8.0, PHP ≥ 8.1, HTTPS, pretty permalinks (the REST API at `/wp-json/`), WP-Cron
+running (webhook retries).
+
+### Backups and recovery
+* MongoDB: continuous backups / point-in-time restore (Atlas) or scheduled `mongodump` + oplog.
+  Critical collections: users, useraddresses, stores, storeintegrations, groupposts, groupmembers,
+  groupreservations, grouporders, customerorders, payments, paymenttransactions, refunds, shipments,
+  auditlogs, webhookevents.
+* Keep `CREDENTIALS_ENCRYPTION_KEY` with the backups' key escrow — encrypted credentials are useless without it.
+* Object storage: enable versioning on the bucket.
+* After a restore, the worker resumes lifecycles from persisted state (all transitions are idempotent).
+
+### Monitoring and logs
+* Logs are structured JSON (pino) on stdout with request ids; ship them to your log platform.
+  Secrets, cookies and passwords are redacted.
+* Alert on: `/api/health/ready` failures; `Lifecycle step failed` and `Job failed` log lines; webhook
+  events with status `FAILED`/`REJECTED` (visible in Store operations → Webhook problems); integrations
+  whose health is not `HEALTHY`; groups with a non-empty `lifecycle.lastError` (Store operations → Groups).
+
+---
+
+## Blocked / not production-ready
+
+| Item | Status |
+|---|---|
+| Payment provider | **Requires business decision.** See "Payments" below. |
+| Email delivery | **Blocked on provider choice.** `utils/mailer.js` logs in dev and logs an error in prod. |
+| Shopify | **Implemented — not verified on a real store.** Needs Partner credentials + development store. |
+| WooCommerce plugin | **Implemented — not executed.** No PHP runtime was available; static checks only. |
+| Commission collection | Accrual records only; collection/settlement not designed. |
+| Post-shipment returns | Not supported; handled manually by operations. |
+| Encryption-key rotation script | Not implemented. |
+
+### Payments — decisions required before enabling
+1. **Merchant of record / who receives funds**: DealMate (then pays merchants) vs. merchant directly
+   (marketplace split) — determines licensing (e.g. payment facilitator rules in Egypt) and refunds.
+2. **Provider**: one that supports authorize-then-capture is strongly preferred (shares are only
+   captured after the merchant accepts every order). Capture-first providers are supported but every
+   merchant rejection becomes a refund.
+3. **Authorization lifetime vs. payment window**: authorizations expire (often 7 days); `PAYMENT_WINDOW_HOURS`
+   plus merchant confirmation time must fit inside it.
+4. **Fees**: who pays provider fees, and whether they are shown in the member's share.
+5. **Refund policy and timing** for merchant rejection, partial cancellation, and late captures.
+6. **Commission collection**: deducted at payout, invoiced, or separate charge.
+
+The provider interface (`modules/payments/providers/index.js`), webhook pipeline, idempotency, amount
+checks, late-capture refunds and all-or-nothing orchestration are implemented and covered by tests with a
+test-only provider that cannot be loaded outside `NODE_ENV=test`.

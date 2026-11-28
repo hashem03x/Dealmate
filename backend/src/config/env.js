@@ -1,0 +1,135 @@
+import 'dotenv/config';
+import crypto from 'node:crypto';
+import { z } from 'zod';
+
+const bool = (def) =>
+  z
+    .enum(['true', 'false', '1', '0'])
+    .optional()
+    .transform((v) => (v === undefined ? def : v === 'true' || v === '1'));
+
+const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().positive().default(4000),
+  PUBLIC_API_URL: z.string().url().default('http://localhost:4000'),
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+
+  MONGODB_URI: z.string().min(1).default('mongodb://127.0.0.1:27017/dealmate?replicaSet=rs0'),
+  // Reservations, group creation and order orchestration rely on multi-document transactions.
+  MONGODB_REQUIRE_REPLICA_SET: bool(true),
+
+  JWT_ACCESS_SECRET: z.string().min(32).optional(),
+  JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+
+  // 32-byte key, base64 encoded. Used for AES-256-GCM encryption of store credentials at rest.
+  CREDENTIALS_ENCRYPTION_KEY: z.string().optional(),
+
+  REQUIRE_VERIFIED_EMAIL: bool(false),
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default('DealMate <no-reply@dealmate.local>'),
+
+  RESERVATION_HOLD_MINUTES: z.coerce.number().int().min(2).max(60).default(10),
+  RESERVATION_WARNING_SECONDS: z.coerce.number().int().min(30).default(120),
+  GROUP_MIN_DURATION_HOURS: z.coerce.number().int().min(1).default(6),
+  GROUP_MAX_DURATION_HOURS: z.coerce.number().int().min(1).default(168),
+  PAYMENT_WINDOW_HOURS: z.coerce.number().int().min(1).default(24),
+  // A FULL group waits at most this long for payments to become available, then is cancelled.
+  FULL_GROUP_MAX_WAIT_HOURS: z.coerce.number().int().min(1).default(72),
+  // OPEN groups are re-checked against the store's live offer at this interval.
+  OPEN_GROUP_REVALIDATE_MINUTES: z.coerce.number().int().min(5).default(30),
+  INTEGRATION_HEALTH_MAX_AGE_MINUTES: z.coerce.number().int().min(1).default(60),
+  JOBS_ENABLED: bool(true),
+  JOBS_INTERVAL_MS: z.coerce.number().int().min(1000).default(15000),
+
+  // Shopify app (Partner dashboard credentials)
+  SHOPIFY_API_KEY: z.string().optional(),
+  SHOPIFY_API_SECRET: z.string().optional(),
+  SHOPIFY_API_VERSION: z.string().regex(/^\d{4}-(01|04|07|10)$/).default('2026-10'),
+  SHOPIFY_SCOPES: z
+    .string()
+    .default(
+      'read_products,read_inventory,read_discounts,read_metaobjects,write_metaobject_definitions,write_draft_orders,read_orders,write_orders,write_payment_terms,read_fulfillments',
+    ),
+
+  // Payment provider. "none" means payments are not yet available (business model pending).
+  PAYMENT_PROVIDER: z.string().default('none'),
+
+  // Development-only sandbox store. Refused in production.
+  ENABLE_SANDBOX_STORE: bool(false),
+
+  // ---- Multi-instance infrastructure ----
+  // api: HTTP + realtime only · worker: background jobs only · all: both (single-process deployments)
+  WORKER_ROLE: z.enum(['all', 'api', 'worker']).default('all'),
+  RATE_LIMIT_STORE: z.enum(['mongo', 'memory']).default('mongo'),
+  REALTIME_ADAPTER: z.enum(['mongo', 'memory']).default('mongo'),
+
+  // ---- Web Push (VAPID; generate with `npm run vapid`) ----
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().default('mailto:ops@dealmate.local'),
+
+  // ---- Object storage (uploads) ----
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().default('auto'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  S3_FORCE_PATH_STYLE: bool(false),
+  STORAGE_PUBLIC_BASE_URL: z.string().url().optional(),
+
+  UPLOAD_DIR: z.string().default('uploads'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+});
+
+// Treat empty values (e.g. `KEY=` copied from .env.example) as unset.
+const rawEnv = Object.fromEntries(Object.entries(process.env).filter(([, v]) => v !== ''));
+const parsed = schema.safeParse(rawEnv);
+if (!parsed.success) {
+  console.error('Invalid environment configuration:', parsed.error.flatten().fieldErrors);
+  process.exit(1);
+}
+
+const env = parsed.data;
+const isProd = env.NODE_ENV === 'production';
+
+if (isProd) {
+  const missing = ['JWT_ACCESS_SECRET', 'CREDENTIALS_ENCRYPTION_KEY'].filter((k) => !env[k]);
+  if (missing.length) {
+    console.error(`Missing required production configuration: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+  const refuse = [];
+  if (env.ENABLE_SANDBOX_STORE) refuse.push('ENABLE_SANDBOX_STORE cannot be enabled in production');
+  if (env.STORAGE_DRIVER !== 's3') refuse.push('STORAGE_DRIVER must be "s3" in production (local disk is not shared between instances)');
+  if (env.RATE_LIMIT_STORE !== 'mongo') refuse.push('RATE_LIMIT_STORE must be "mongo" in production');
+  if (env.REALTIME_ADAPTER !== 'mongo') refuse.push('REALTIME_ADAPTER must be "mongo" in production');
+  if (!env.MONGODB_REQUIRE_REPLICA_SET) refuse.push('MONGODB_REQUIRE_REPLICA_SET cannot be disabled in production');
+  if (env.CORS_ORIGINS.split(',').some((o) => !o.trim().startsWith('https://'))) refuse.push('CORS_ORIGINS must be https origins in production');
+  if (refuse.length) {
+    console.error(`Unsafe production configuration:\n - ${refuse.join('\n - ')}`);
+    process.exit(1);
+  }
+}
+if (env.STORAGE_DRIVER === 's3') {
+  const missing = ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'STORAGE_PUBLIC_BASE_URL'].filter((k) => !env[k]);
+  if (missing.length) {
+    console.error(`STORAGE_DRIVER=s3 requires: ${missing.join(', ')}`);
+    process.exit(1);
+  }
+}
+
+// Development/test fallbacks are generated per process so nothing secret is ever committed.
+if (!env.JWT_ACCESS_SECRET) env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
+if (!env.CREDENTIALS_ENCRYPTION_KEY) env.CREDENTIALS_ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
+
+export const config = Object.freeze({
+  ...env,
+  isProd,
+  isTest: env.NODE_ENV === 'test',
+  corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),
+  shopifyConfigured: Boolean(env.SHOPIFY_API_KEY && env.SHOPIFY_API_SECRET),
+});

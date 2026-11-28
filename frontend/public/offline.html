@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F2F3EF" />
+    <title>DealMate — مش متصل</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f2f3ef; color: #1a2421;
+        font-family: "Readex Pro", "Segoe UI", system-ui, sans-serif; padding: 24px; padding-top: max(24px, env(safe-area-inset-top)); }
+      main { max-width: 420px; text-align: start; }
+      svg { width: 56px; height: 56px; margin-bottom: 20px; }
+      h1 { font-size: 1.5rem; line-height: 1.4; margin: 0 0 8px; }
+      p { line-height: 1.8; color: #56635f; margin: 0 0 20px; }
+      .en { direction: ltr; text-align: left; border-top: 1px solid #dce0da; padding-top: 16px; margin-top: 8px; }
+      .en h1 { font-size: 1.125rem; } .en p { line-height: 1.55; }
+      button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 12px 20px; min-height: 48px; background: #0b6e63; color: #fff; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0B6E63" /><rect x="13" y="22" width="10" height="20" rx="3" fill="#fff" /><rect x="27" y="22" width="10" height="20" rx="3" fill="#fff" /><rect x="41.75" y="22.75" width="8.5" height="18.5" rx="2.5" fill="none" stroke="#E9A23B" stroke-width="2.5" stroke-dasharray="4 3" /></svg>
+      <h1>إنت مش متصل بالإنترنت</h1>
+      <p>اتأكد من النت وجرّب تاني. جروباتك وطلباتك محفوظة عندنا ومش هيحصلها حاجة.</p>
+      <button type="button" onclick="location.reload()">جرّب تاني</button>
+      <div class="en">
+        <h1>You’re offline</h1>
+        <p>Check your connection and try again. Your groups and orders are safe.</p>
+      </div>
+    </main>
+  </body>
+</html>

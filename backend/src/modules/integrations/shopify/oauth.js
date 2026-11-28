@@ -1,0 +1,175 @@
+import crypto from 'node:crypto';
+import mongoose from 'mongoose';
+import { config } from '../../../config/env.js';
+import { logger } from '../../../config/logger.js';
+import { hmacHex, randomToken, timingSafeEqualStr } from '../../../utils/crypto.js';
+import { AppError, badRequest } from '../../../utils/errors.js';
+import { normalizeHostname } from '../../../utils/url.js';
+import { audit } from '../../audit/audit.js';
+import { Store } from '../../stores/store.model.js';
+import { StoreIntegration } from '../../stores/storeIntegration.model.js';
+import { refreshIntegrationHealth } from '../health.service.js';
+import { OFFER_METAOBJECT_TYPE } from './adapter.js';
+import { exchangeToken, SHOP_DOMAIN_RE, shopifyGraphql } from './client.js';
+
+const stateSchema = new mongoose.Schema({
+  state: { type: String, required: true, unique: true },
+  shop: { type: String, required: true },
+  expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+});
+const OAuthState = mongoose.models.ShopifyOAuthState || mongoose.model('ShopifyOAuthState', stateSchema);
+
+const callbackUrl = () => `${config.PUBLIC_API_URL}/api/integrations/shopify/callback`;
+const webhookUrl = () => `${config.PUBLIC_API_URL}/api/webhooks/shopify`;
+
+export function assertShopifyConfigured() {
+  if (!config.shopifyConfigured) {
+    throw new AppError(503, 'SHOPIFY_NOT_CONFIGURED', 'The DealMate Shopify app is not configured on this server.');
+  }
+}
+
+export function normalizeShop(shop) {
+  const s = String(shop ?? '').trim().toLowerCase();
+  if (!SHOP_DOMAIN_RE.test(s)) throw badRequest('INVALID_SHOP', 'Enter a valid *.myshopify.com domain.');
+  return s;
+}
+
+/** Step 1: redirect the merchant to Shopify's authorization screen. */
+export async function buildInstallUrl(shopParam) {
+  assertShopifyConfigured();
+  const shop = normalizeShop(shopParam);
+  const state = randomToken(24);
+  await OAuthState.create({ state, shop, expiresAt: new Date(Date.now() + 10 * 60_000) });
+  const url = new URL(`https://${shop}/admin/oauth/authorize`);
+  url.searchParams.set('client_id', config.SHOPIFY_API_KEY);
+  url.searchParams.set('scope', config.SHOPIFY_SCOPES);
+  url.searchParams.set('redirect_uri', callbackUrl());
+  url.searchParams.set('state', state);
+  return { url: url.toString(), state };
+}
+
+/** Shopify signs OAuth redirects: hex HMAC-SHA256 over the sorted query string without `hmac`. */
+export function verifyOAuthQuery(query) {
+  const { hmac, signature, ...rest } = query;
+  if (typeof hmac !== 'string') return false;
+  const message = Object.keys(rest)
+    .sort()
+    .map((k) => `${k}=${Array.isArray(rest[k]) ? rest[k].join(',') : rest[k]}`)
+    .join('&');
+  return timingSafeEqualStr(hmacHex(config.SHOPIFY_API_SECRET, message), hmac);
+}
+
+async function ensureOfferDefinition(integration) {
+  const data = await shopifyGraphql(
+    integration,
+    `mutation($definition: MetaobjectDefinitionCreateInput!) {
+      metaobjectDefinitionCreate(definition: $definition) { metaobjectDefinition { id } userErrors { code message } } }`,
+    {
+      definition: {
+        type: OFFER_METAOBJECT_TYPE,
+        name: 'DealMate group offer',
+        description: 'Bundle offers customers can buy together through DealMate.',
+        access: { admin: 'MERCHANT_READ_WRITE', storefront: 'NONE' },
+        displayNameKey: 'title',
+        fieldDefinitions: [
+          { key: 'title', name: 'Offer title', type: 'single_line_text_field', required: true },
+          { key: 'description', name: 'Description', type: 'multi_line_text_field' },
+          { key: 'product', name: 'Product', type: 'product_reference', required: true },
+          { key: 'bundle_price', name: 'Bundle price', type: 'number_decimal', required: true },
+          { key: 'components', name: 'Bundle items (JSON)', type: 'json', required: true },
+          { key: 'max_units_per_member', name: 'Max items per member', type: 'number_integer' },
+          { key: 'member_fees', name: 'Per-member fees (JSON)', type: 'json' },
+          { key: 'conditions', name: 'Conditions (JSON list)', type: 'json' },
+          { key: 'taxes_included', name: 'Prices include taxes', type: 'boolean', required: true },
+          { key: 'discount_id', name: 'Linked discount ID', type: 'single_line_text_field' },
+          { key: 'starts_at', name: 'Starts at', type: 'date_time' },
+          { key: 'ends_at', name: 'Ends at', type: 'date_time' },
+          { key: 'active', name: 'Active', type: 'boolean', required: true },
+        ],
+      },
+    },
+  );
+  const errs = data.metaobjectDefinitionCreate.userErrors.filter((e) => e.code !== 'TAKEN');
+  if (errs.length) throw new Error(`Offer definition: ${errs.map((e) => e.message).join('; ')}`);
+}
+
+const WEBHOOK_TOPICS = ['ORDERS_UPDATED', 'ORDERS_CANCELLED', 'FULFILLMENTS_CREATE', 'FULFILLMENTS_UPDATE', 'REFUNDS_CREATE', 'APP_UNINSTALLED'];
+
+async function ensureWebhooks(integration) {
+  const existing = await shopifyGraphql(integration, `{ webhookSubscriptions(first: 50) { nodes { topic uri } } }`);
+  const have = new Set(existing.webhookSubscriptions.nodes.filter((n) => n.uri === webhookUrl()).map((n) => n.topic));
+  for (const topic of WEBHOOK_TOPICS.filter((t) => !have.has(t))) {
+    const res = await shopifyGraphql(
+      integration,
+      `mutation($topic: WebhookSubscriptionTopic!, $sub: WebhookSubscriptionInput!) {
+        webhookSubscriptionCreate(topic: $topic, webhookSubscription: $sub) { userErrors { message } } }`,
+      { topic, sub: { uri: webhookUrl(), format: 'JSON' } },
+    );
+    if (res.webhookSubscriptionCreate.userErrors.length) {
+      throw new Error(`Webhook ${topic}: ${res.webhookSubscriptionCreate.userErrors.map((e) => e.message).join('; ')}`);
+    }
+  }
+}
+
+/**
+ * Step 2: OAuth callback. Verifies HMAC + state, exchanges the code for an expiring offline token,
+ * then registers (or refreshes) the store. A newly installed store starts in PENDING_REVIEW with group
+ * buying off — DealMate operations must verify it and readiness must pass before it can host groups.
+ */
+export async function handleCallback(query, { cookieState } = {}) {
+  assertShopifyConfigured();
+  if (!verifyOAuthQuery(query)) throw badRequest('INVALID_SIGNATURE', 'Invalid Shopify signature.');
+  const shop = normalizeShop(query.shop);
+  // The state must also match the cookie set on the browser that started the install (install CSRF).
+  if (!cookieState || !timingSafeEqualStr(cookieState, String(query.state ?? ''))) {
+    throw badRequest('INVALID_STATE', 'This installation link expired. Start the installation again.');
+  }
+  const stateDoc = await OAuthState.findOneAndDelete({ state: String(query.state ?? ''), shop, expiresAt: { $gt: new Date() } });
+  if (!stateDoc) throw badRequest('INVALID_STATE', 'This installation link expired. Start the installation again.');
+  if (typeof query.code !== 'string') throw badRequest('INVALID_CODE', 'Missing authorization code.');
+
+  const creds = await exchangeToken(shop, { code: query.code, expiring: 1 });
+
+  let integration = await StoreIntegration.findOne({ platform: 'shopify', externalShopId: shop }).select('+credentialsEnc');
+  const probe = new StoreIntegration({ platform: 'shopify', externalShopId: shop, store: new mongoose.Types.ObjectId() });
+  probe.setCredentials(creds);
+  const meta = await shopifyGraphql(probe, `{ shop { name myshopifyDomain currencyCode primaryDomain { host } } }`);
+  const domains = [...new Set([meta.shop.primaryDomain?.host, shop].filter(Boolean).map(normalizeHostname))];
+
+  let store;
+  if (integration) {
+    store = await Store.findById(integration.store);
+    store.domains = [...new Set([...store.domains, ...domains])];
+    store.currency = meta.shop.currencyCode;
+    await store.save();
+  } else {
+    const slugBase = meta.shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'store';
+    store = await Store.create({
+      name: meta.shop.name,
+      slug: `${slugBase}-${crypto.randomBytes(2).toString('hex')}`,
+      platform: 'shopify',
+      domains,
+      currency: meta.shop.currencyCode,
+      verificationStatus: 'PENDING_REVIEW',
+      groupBuyingEnabled: false,
+    });
+    integration = new StoreIntegration({ store: store._id, platform: 'shopify', externalShopId: shop });
+  }
+  integration.setCredentials(creds);
+  integration.scopes = String(creds.scope).split(',').filter(Boolean);
+  integration.apiVersion = config.SHOPIFY_API_VERSION;
+  integration.connectionStatus = 'CONNECTED';
+  integration.connectedAt = new Date();
+  integration.apiBaseUrl = `https://${shop}/admin/api/${config.SHOPIFY_API_VERSION}`;
+  await integration.save();
+  await audit({ actorType: 'integration', action: 'integration.connected', entityType: 'Store', entityId: store._id, metadata: { platform: 'shopify' } });
+
+  try {
+    await ensureOfferDefinition(integration);
+    await ensureWebhooks(integration);
+  } catch (err) {
+    logger.error({ err, shop }, 'Shopify post-install setup incomplete');
+  }
+  await refreshIntegrationHealth(store._id);
+  return store;
+}
