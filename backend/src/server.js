@@ -1,15 +1,16 @@
 import http from 'node:http';
 import { createApp } from './app.js';
-import { connectDatabase, disconnectDatabase } from './config/db.js';
+import { initialize } from './bootstrap.js';
+import { disconnectDatabase } from './config/db.js';
 import { config } from './config/env.js';
 import { logger } from './config/logger.js';
 import { startScheduler, stopScheduler } from './jobs/scheduler.js';
-import { registerIntegrations } from './modules/integrations/index.js';
 import { attachRealtime, closeRealtime } from './modules/notifications/realtime.js';
-import { validatePaymentConfiguration } from './modules/payments/providers/index.js';
-import { Store } from './modules/stores/store.model.js';
 
 /**
+ * Long-running entry point (`npm start` / `npm run dev`): local development and any VM/container host.
+ * Vercel does not use this file; it imports the default export of src/app.js instead.
+ *
  * Process roles (WORKER_ROLE):
  *   api    – HTTP API + Socket.IO; scale horizontally behind a load balancer
  *   worker – background jobs only (reservation expiry, lifecycle, health checks)
@@ -17,17 +18,7 @@ import { Store } from './modules/stores/store.model.js';
  * Jobs take cluster-wide leases, so running several workers (or several "all" instances) is safe.
  */
 async function main() {
-  await connectDatabase();
-  registerIntegrations();
-  const payments = validatePaymentConfiguration();
-  logger.info(payments, 'Payment configuration');
-
-  if (config.isProd) {
-    // Sandbox stores can only exist in non-production databases. If one was copied into production,
-    // make sure it can never host a group.
-    const { modifiedCount } = await Store.updateMany({ platform: 'sandbox', groupBuyingEnabled: true }, { $set: { groupBuyingEnabled: false } });
-    if (modifiedCount) logger.warn({ modifiedCount }, 'Sandbox stores found in production were disabled');
-  }
+  await initialize();
 
   let server = null;
   if (config.WORKER_ROLE !== 'worker') {

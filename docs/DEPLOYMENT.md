@@ -74,6 +74,18 @@ care as the database. Rotating it requires a re-encryption script (not yet writt
 a CORS origin is not https; or `PAYMENT_PROVIDER` names an unknown or unconfigured provider. Any sandbox
 store found in a production database is switched off at startup.
 
+### Entry points
+
+| Entry | Used by | What it runs |
+|---|---|---|
+| `backend/src/server.js` (`npm start` / `npm run dev`) | local development, VMs/containers | `listen()`, Socket.IO, background scheduler (per `WORKER_ROLE`) |
+| default export of `backend/src/app.js` | Vercel (zero-config Express: the file at a recognised path that imports `express`) | request handling only; MongoDB connects lazily on the first request and is reused by warm instances |
+
+Both share `backend/src/bootstrap.js` (database connection, integrations, payment validation). On Vercel
+there is **no Socket.IO and no background scheduler**: realtime pushes are skipped, and reservation
+expiry / group lifecycle jobs need a separate long-running worker (`WORKER_ROLE=worker`) or a scheduled
+trigger. Vercel also ignores `express.static()`, so `STORAGE_DRIVER=local` uploads cannot be served there.
+
 ### Temporary: local upload storage in production (no S3)
 
 Until a bucket is configured, production can run with `STORAGE_DRIVER=local` (set explicitly; the server

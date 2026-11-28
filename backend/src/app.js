@@ -6,6 +6,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import helmet from 'helmet';
 import pinoHttp from 'pino-http';
+import { initialize } from './bootstrap.js';
 import { config } from './config/env.js';
 import { logger } from './config/logger.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
@@ -22,10 +23,18 @@ import orderRoutes from './modules/orders/orders.routes.js';
 import { paymentsAvailable } from './modules/payments/providers/index.js';
 import userRoutes from './modules/users/users.routes.js';
 import { randomToken } from './utils/crypto.js';
+import { unavailable } from './utils/errors.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp() {
+/**
+ * Builds the Express application (no side effects beyond the app itself).
+ * @param {object} [options]
+ * @param {() => Promise<void>} [options.ready] awaited before a request reaches the API, after CORS
+ *   (so failures still carry CORS headers). Used by the serverless entry point, where initialisation
+ *   happens lazily on the first request instead of before `listen()`.
+ */
+export function createApp({ ready } = {}) {
   registerIntegrations();
   const app = express();
   app.disable('x-powered-by');
@@ -40,6 +49,19 @@ export function createApp() {
   );
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
   app.use(cors({ origin: config.corsOrigins, credentials: true }));
+
+  if (ready) {
+    app.use(async (req, _res, next) => {
+      if (req.path === '/api/health') return next(); // liveness does not depend on the database
+      try {
+        await ready();
+        next();
+      } catch (err) {
+        (req.log ?? logger).error({ err }, 'Initialisation failed');
+        next(unavailable('SERVICE_UNAVAILABLE', 'DealMate is starting up or temporarily unavailable. Please try again shortly.'));
+      }
+    });
+  }
 
   // Webhooks need the raw body for signature verification, so they're mounted before JSON parsing.
   app.use('/api/webhooks', webhookRoutes);
@@ -92,4 +114,18 @@ export function createApp() {
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
+}
+
+/**
+ * Vercel entry point. Vercel's zero-config Express support selects this file (it is the module at a
+ * recognised path that imports `express`) and requires a default export that is a function or server.
+ *
+ * The app is created on first use, so importing this module (tests, src/server.js) has no side effects.
+ * No `listen()`, Socket.IO or background scheduler runs here: serverless instances only handle requests.
+ * Local development and long-running hosts use src/server.js instead.
+ */
+let serverlessApp;
+export default function vercelHandler(req, res) {
+  serverlessApp ??= createApp({ ready: initialize });
+  return serverlessApp(req, res);
 }
