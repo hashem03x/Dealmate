@@ -3,15 +3,17 @@ import { config } from '../../../config/env.js';
 import { hmacBase64 } from '../../../utils/crypto.js';
 import { toDecimalString, toMinor } from '../../../utils/money.js';
 import { PermanentIntegrationError } from '../contract.js';
+import { BUNDLE_COMPONENT_FIELDS, buildBundleOffers, readBundle } from './bundles.js';
 import { assertNoUserErrors, shopifyGraphql } from './client.js';
 
 /**
  * Shopify adapter (DealMate Shopify app, Admin GraphQL API).
  *
- * Group offers: merchants define them in Shopify admin as entries of the app-owned metaobject type
- * `$app:dealmate_group_offer` (created on install). Each entry references a product and lists its
- * bundle components with the merchant's authoritative per-unit allocated price. See
- * docs/INTEGRATIONS.md for the field reference.
+ * Group offers come from two sources:
+ *  - Shopify Bundles (no setup): every bundle product made with the Shopify Bundles app is an offer.
+ *    Members pick and receive the component variants; see ./bundles.js for pricing and allocation.
+ *  - Advanced (optional): entries of the app-owned metaobject type `$app:dealmate_group_offer`
+ *    (created on install), with the merchant's own per-unit allocated prices. See docs/INTEGRATIONS.md.
  *
  * Orders: Shopify orders carry one shipping address, so each group member gets their own order,
  * created as a draft order (explicit per-line prices, member address, inventory reservation) and
@@ -40,17 +42,49 @@ export const REQUIRED_SCOPES = {
 
 const PRODUCT_FIELDS = `
   id title handle status productType onlineStoreUrl description(truncateAt: 1500) isGiftCard requiresSellingPlan
+  hasVariantsThatRequiresComponents
   media(first: 8) { nodes { ... on MediaImage { image { url } } } }
   variants(first: 100) {
     nodes {
       id title price availableForSale inventoryQuantity inventoryPolicy
       selectedOptions { name value }
       requiresComponents
+      productVariantComponents(first: 1) { nodes { id } }
       inventoryItem { tracked }
       image { url }
     }
   }
 `;
+
+// Parent variants of a Shopify Bundles product with their components. Pages are kept small so the
+// query stays well under Shopify's per-query cost limit (5 parents × 20 components).
+const BUNDLE_QUERY = `query($id: ID!, $after: String) {
+  shop { taxesIncluded }
+  product(id: $id) {
+    variants(first: 5, after: $after) {
+      nodes { id title price productVariantComponents(first: 20) { nodes { ${BUNDLE_COMPONENT_FIELDS} } } }
+      pageInfo { hasNextPage endCursor }
+    }
+  }
+}`;
+const MAX_BUNDLE_PAGES = 20;
+
+const isBundleProduct = (p) => p.hasVariantsThatRequiresComponents || p.variants.nodes.some((v) => v.requiresComponents || v.productVariantComponents?.nodes?.length);
+
+async function loadBundle(integration, productId, currency) {
+  const parentVariants = [];
+  let after = null;
+  let shopTaxesIncluded = false;
+  for (let page = 0; page < MAX_BUNDLE_PAGES; page++) {
+    const data = await shopifyGraphql(integration, BUNDLE_QUERY, { id: productId, after });
+    shopTaxesIncluded = Boolean(data.shop.taxesIncluded);
+    if (!data.product) break;
+    parentVariants.push(...data.product.variants.nodes);
+    if (!data.product.variants.pageInfo.hasNextPage) break;
+    after = data.product.variants.pageInfo.endCursor;
+  }
+  return { ...readBundle(parentVariants, currency), shopTaxesIncluded };
+}
 
 const FIELD = (fields, key) => fields.find((f) => f.key === key)?.value ?? null;
 const parseJson = (v, fallback) => {
@@ -272,7 +306,15 @@ export const shopifyAdapter = {
   async getProduct({ integration }, productId) {
     const data = await shopifyGraphql(integration, `query($id: ID!) { shop { currencyCode } product(id: $id) { ${PRODUCT_FIELDS} } }`, { id: productId });
     if (!data.product) throw new PermanentIntegrationError('PRODUCT_NOT_FOUND', 'Product not found');
-    return normalizeProduct(data.product, data.shop.currencyCode);
+    const product = normalizeProduct(data.product, data.shop.currencyCode);
+    if (!isBundleProduct(data.product)) return product;
+    // Shopify Bundles product: members choose and receive the component variants, so those are the
+    // product's selectable variants (the parent variants can't be split between people).
+    const bundle = await loadBundle(integration, productId, product.currency);
+    const result = { ...product, variants: bundle.variants };
+    // Kept off the enumerable shape so it never ends up in group snapshots or API responses.
+    Object.defineProperty(result, 'bundle', { value: bundle, enumerable: false });
+    return result;
   },
 
   async getInventory(ctx, variantIds) {
@@ -306,7 +348,10 @@ export const shopifyAdapter = {
       if (!data.metaobjects.pageInfo.hasNextPage) break;
       after = data.metaobjects.pageInfo.endCursor;
     }
-    return offers.filter((o) => o.active);
+    // Bundles made with the Shopify Bundles app are offers on their own — nothing to configure.
+    // They're returned even when a check fails (e.g. taxes), so the reason is shown instead of "no offer".
+    const bundleOffers = prod.bundle ? buildBundleOffers(prod, prod.bundle) : [];
+    return [...offers.filter((o) => o.active), ...bundleOffers.filter((o) => o.components.length > 0)];
   },
 
   async createCustomerOrder({ integration }, input) {

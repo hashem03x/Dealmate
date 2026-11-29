@@ -56,7 +56,25 @@ authoritative ids, never from the pasted URL.
   refreshed automatically with the rotating refresh token. Credentials are AES-256-GCM encrypted.
 * **New stores start in `PENDING_REVIEW` with group buying off.**
 * **API**: Admin GraphQL, version `SHOPIFY_API_VERSION` (default `2026-10`).
-* **Offers**: on install DealMate creates the app-owned metaobject type `$app:dealmate_group_offer`
+* **Offers from Shopify Bundles (no setup)**: every product made with the Shopify Bundles app is a group
+  offer automatically. It's read from the parent variants' `productVariantComponents`
+  (`shopify/bundles.js`).
+  * **Bundle price**: the bundle product's price. **Items**: the component products, with their
+    quantities. Members choose the component variants they want (size, colour…) and receive exactly
+    those. Orders are created for the component variants, never the parent bundle variant, which can't
+    be split between people.
+  * **Each member's share**: the bundle price is split over the items in proportion to their regular
+    prices (cheapest eligible variant). Amounts are rounded in piastres so they add up exactly; when a
+    remainder can't be spread evenly, one unit carries the extra piastre.
+  * **Multi-option bundles**: when all options have the same price and the same products/quantities,
+    they become one offer where each member picks their own option. Otherwise each option is its own offer.
+  * **The usual checks apply**: the bundle must cost no more than its parts; items must be active and
+    in stock; prices must include tax (Shopify → Settings → Taxes and duties → "Include sales tax in
+    product price"), or the items must be untaxed. A failing check is shown with its reason, not
+    hidden as "no offer".
+  * **Price changes**: if the merchant changes the bundle or an item's price, open groups are re-checked
+    and stop if the offer changed (offer fingerprint).
+* **Advanced offers (optional)**: on install DealMate creates the app-owned metaobject type `$app:dealmate_group_offer`
   (merchant-editable in Shopify admin → Content → Metaobjects). Fields:
   `title, description, product (product reference), bundle_price, components (JSON), max_units_per_member,
   member_fees (JSON), conditions (JSON), taxes_included, discount_id, starts_at, ends_at, active`.
@@ -108,7 +126,7 @@ authoritative ids, never from the pasted URL.
 * **Tokens**: expiring offline tokens (`expiring=1`), refreshed automatically; with several API
   instances only one refreshes a given store at a time (MongoDB lease), the others wait for the result.
 * **Unsupported products (rejected)**: gift cards, subscription-only products (`requiresSellingPlan`),
-  Shopify Bundles parent variants (`requiresComponents`). Automatic discounts are not applied to DealMate
+  and bundles nested inside a bundle. Shopify Bundles products themselves are supported (see above). Automatic discounts are not applied to DealMate
   orders (`acceptAutomaticDiscounts: false`); the merchant's offer definition is the price source.
 * **Storefront (theme app extension)**: `shopify-app/extensions/dealmate-group-buy`. This is the only
   way DealMate touches the online store, as the App Store requires. The app never edits theme code: no
