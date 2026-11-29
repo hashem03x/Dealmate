@@ -1,0 +1,36 @@
+{
+  "blocks": {
+    "group_buy": {
+      "name": "DealMate group buy",
+      "settings": {
+        "label": {
+          "label": "Button text",
+          "info": "Leave empty to use the default text in the shopper's language."
+        },
+        "show_note": {
+          "label": "Show explanation under the button"
+        },
+        "required_tag": {
+          "label": "Only show on products tagged",
+          "info": "Optional. Enter a product tag (for example dealmate) to show the button only on products that have a DealMate offer. Leave empty to show it on every product."
+        },
+        "appearance": {
+          "content": "Appearance"
+        },
+        "style": {
+          "label": "Button style",
+          "options": {
+            "filled": "Filled",
+            "outline": "Outline"
+          }
+        },
+        "accent_color": {
+          "label": "Button colour"
+        },
+        "text_color": {
+          "label": "Text colour (filled style)"
+        }
+      }
+    }
+  }
+}

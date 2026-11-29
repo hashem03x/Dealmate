@@ -1,0 +1,7 @@
+{
+  "group_buy": {
+    "button": "Buy together on DealMate",
+    "note": "Split a group offer with other shoppers. If the group doesn't fill, nobody pays.",
+    "hidden_by_tag": "DealMate button hidden on this product: it doesn't have the tag \"{{ tag }}\". Only you see this note in the theme editor."
+  }
+}

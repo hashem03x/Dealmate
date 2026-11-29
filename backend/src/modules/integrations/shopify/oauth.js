@@ -34,6 +34,22 @@ export function normalizeShop(shop) {
   return s;
 }
 
+/** Handle of the app block in the theme app extension (shopify-app/extensions/dealmate-group-buy/blocks). */
+export const THEME_BLOCK_HANDLE = 'group-buy-button';
+
+/**
+ * Theme-editor deep link that opens the merchant's live theme on the product template with the
+ * DealMate app block ready to add to the main product section. Nothing is added until the merchant saves.
+ */
+export function themeEditorUrl(shopParam) {
+  const shop = normalizeShop(shopParam);
+  const url = new URL(`https://${shop}/admin/themes/current/editor`);
+  url.searchParams.set('template', 'product');
+  url.searchParams.set('addAppBlockId', `${config.SHOPIFY_API_KEY}/${THEME_BLOCK_HANDLE}`);
+  url.searchParams.set('target', 'mainSection');
+  return url.toString();
+}
+
 /** Step 1: redirect the merchant to Shopify's authorization screen. */
 export async function buildInstallUrl(shopParam) {
   assertShopifyConfigured();
@@ -98,17 +114,24 @@ const WEBHOOK_TOPICS = ['ORDERS_UPDATED', 'ORDERS_CANCELLED', 'FULFILLMENTS_CREA
 async function ensureWebhooks(integration) {
   const existing = await shopifyGraphql(integration, `{ webhookSubscriptions(first: 50) { nodes { topic uri } } }`);
   const have = new Set(existing.webhookSubscriptions.nodes.filter((n) => n.uri === webhookUrl()).map((n) => n.topic));
+  // Each topic is attempted on its own: Shopify refuses order/fulfillment topics until the app has
+  // protected customer data access, and that must not also block APP_UNINSTALLED.
+  const failures = [];
   for (const topic of WEBHOOK_TOPICS.filter((t) => !have.has(t))) {
-    const res = await shopifyGraphql(
-      integration,
-      `mutation($topic: WebhookSubscriptionTopic!, $sub: WebhookSubscriptionInput!) {
-        webhookSubscriptionCreate(topic: $topic, webhookSubscription: $sub) { userErrors { message } } }`,
-      { topic, sub: { uri: webhookUrl(), format: 'JSON' } },
-    );
-    if (res.webhookSubscriptionCreate.userErrors.length) {
-      throw new Error(`Webhook ${topic}: ${res.webhookSubscriptionCreate.userErrors.map((e) => e.message).join('; ')}`);
+    try {
+      const res = await shopifyGraphql(
+        integration,
+        `mutation($topic: WebhookSubscriptionTopic!, $sub: WebhookSubscriptionInput!) {
+          webhookSubscriptionCreate(topic: $topic, webhookSubscription: $sub) { userErrors { message } } }`,
+        { topic, sub: { uri: webhookUrl(), format: 'JSON' } },
+      );
+      const errs = res.webhookSubscriptionCreate.userErrors;
+      if (errs.length) failures.push(`${topic}: ${errs.map((e) => e.message).join('; ')}`);
+    } catch (err) {
+      failures.push(`${topic}: ${err.message}`);
     }
   }
+  if (failures.length) throw new Error(`Webhook subscriptions failed — ${failures.join(' | ')}`);
 }
 
 /**

@@ -110,6 +110,29 @@ authoritative ids, never from the pasted URL.
 * **Unsupported products (rejected)**: gift cards, subscription-only products (`requiresSellingPlan`),
   Shopify Bundles parent variants (`requiresComponents`). Automatic discounts are not applied to DealMate
   orders (`acceptAutomaticDiscounts: false`); the merchant's offer definition is the price source.
+* **Storefront (theme app extension)**: `shopify-app/extensions/dealmate-group-buy`. This is the only
+  way DealMate touches the online store, as the App Store requires. The app never edits theme code: no
+  Asset API, no ScriptTag, and no copy-paste snippets for merchants.
+  * **What it is**: one app block, "DealMate group buy" (`blocks/group-buy-button.liquid`), available on
+    product templates only. It renders a "Buy together on DealMate" button (English/Arabic, follows the
+    storefront language).
+  * **Where it links**: `https://www.dealmate-eg.com/start?url=<shop.url><product.url>?variant=<id>`. That is
+    the product's URL on the store's primary domain, which is what `resolveDealUrl` matches. A ~1 KB script
+    swaps in the currently selected variant at click time.
+  * **Merchant settings**: button text; show/hide the explanation; style and colours; an optional
+    "only show on products tagged …" filter (e.g. `dealmate`) so the button appears only on products with
+    an offer.
+  * **Off by default.** The merchant adds the block in Online Store → Themes → Customize → Product → Add
+    block → Apps. The install success page links straight there:
+    `https://<shop>/admin/themes/current/editor?template=product&addAppBlockId=<SHOPIFY_API_KEY>/group-buy-button&target=mainSection`
+    (`themeEditorUrl` in `oauth.js`). Nothing is added until the merchant saves.
+  * **Uninstall**: Shopify removes app blocks automatically, so no code is left in the theme.
+  * **Requirement**: the block can only be placed on Online Store 2.0 (JSON-template) themes. Vintage
+    themes are not supported.
+  * **Deployed with the app**: `cd shopify-app && shopify app deploy` (the extension ships as part of
+    the app version). Preview on a development store with `shopify app dev`. `shopify app build` runs
+    Theme Check.
+  * **Tests**: `backend/test/shopify-theme-extension.test.js`.
 * **Config**: `shopify-app/shopify.app.toml`.
 
 **Status: IMPLEMENTED — NOT VERIFIED ON REAL STORE.** API shapes were checked against the 2026-10

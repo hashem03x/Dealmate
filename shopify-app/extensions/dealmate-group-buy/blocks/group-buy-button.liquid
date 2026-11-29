@@ -1,0 +1,124 @@
+{%- comment -%}
+  DealMate group-buy button (theme app extension app block).
+  Links the shopper to DealMate with this product pre-filled, so they can start or join a group for the
+  store's DealMate offer. It is rendered only where the merchant places it and touches no theme files.
+  The link points at the product's canonical URL on the store's primary domain, which is what DealMate
+  matches against the connected store (backend: deals.service.js → resolveDealUrl).
+{%- endcomment -%}
+{%- liquid
+  assign dealmate_start = 'https://www.dealmate-eg.com/start'
+
+  assign required_tag = block.settings.required_tag | strip
+  assign visible = true
+  if product == blank
+    assign visible = false
+  elsif required_tag != blank
+    unless product.tags contains required_tag
+      assign visible = false
+    endunless
+  endif
+
+  if visible
+    assign product_link = shop.url | append: product.url
+    assign variant = product.selected_or_first_available_variant
+    assign linked = product_link
+    if variant
+      assign linked = product_link | append: '?variant=' | append: variant.id
+    endif
+    assign start_url = linked | url_encode | prepend: '?url=' | prepend: dealmate_start
+
+    assign label = block.settings.label | strip
+    if label == blank
+      assign label = 'group_buy.button' | t
+    endif
+  endif
+-%}
+
+{%- if visible -%}
+  <div
+    class="dealmate-gb dealmate-gb--{{ block.settings.style }}"
+    style="--dm-accent: {{ block.settings.accent_color }}; --dm-on-accent: {{ block.settings.text_color }};"
+    {{ block.shopify_attributes }}
+  >
+    <a
+      class="dealmate-gb__button"
+      href="{{ start_url }}"
+      target="_blank"
+      rel="noopener"
+      data-dealmate-start="{{ dealmate_start }}"
+      data-dealmate-product="{{ product_link }}"
+    >
+      <svg class="dealmate-gb__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <rect x="6" y="12" width="5" height="8" rx="2" fill="currentColor"/>
+        <rect x="13.5" y="12" width="5" height="8" rx="2" fill="currentColor"/>
+        <rect x="21" y="12" width="5" height="8" rx="2" fill="none" stroke="#E9A23B" stroke-width="1.6" stroke-dasharray="2 1.6"/>
+      </svg>
+      <span>{{ label | escape }}</span>
+    </a>
+    {%- if block.settings.show_note -%}
+      <p class="dealmate-gb__note">{{ 'group_buy.note' | t }}</p>
+    {%- endif -%}
+  </div>
+{%- elsif request.design_mode and product != blank -%}
+  <p class="dealmate-gb__editor-note" {{ block.shopify_attributes }}>
+    {{ 'group_buy.hidden_by_tag' | t: tag: required_tag }}
+  </p>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "t:blocks.group_buy.name",
+  "target": "section",
+  "enabled_on": {
+    "templates": ["product"]
+  },
+  "stylesheet": "group-buy.css",
+  "javascript": "group-buy.js",
+  "settings": [
+    {
+      "type": "text",
+      "id": "label",
+      "label": "t:blocks.group_buy.settings.label.label",
+      "info": "t:blocks.group_buy.settings.label.info"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_note",
+      "label": "t:blocks.group_buy.settings.show_note.label",
+      "default": true
+    },
+    {
+      "type": "text",
+      "id": "required_tag",
+      "label": "t:blocks.group_buy.settings.required_tag.label",
+      "info": "t:blocks.group_buy.settings.required_tag.info"
+    },
+    {
+      "type": "header",
+      "content": "t:blocks.group_buy.settings.appearance.content"
+    },
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:blocks.group_buy.settings.style.label",
+      "options": [
+        { "value": "filled", "label": "t:blocks.group_buy.settings.style.options.filled" },
+        { "value": "outline", "label": "t:blocks.group_buy.settings.style.options.outline" }
+      ],
+      "default": "outline"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "t:blocks.group_buy.settings.accent_color.label",
+      "default": "#0B6E63"
+    },
+    {
+      "type": "color",
+      "id": "text_color",
+      "label": "t:blocks.group_buy.settings.text_color.label",
+      "default": "#FFFFFF"
+    }
+  ]
+}
+{% endschema %}

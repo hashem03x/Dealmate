@@ -11,7 +11,7 @@ import { normalizeHostname } from '../../utils/url.js';
 import { audit } from '../audit/audit.js';
 import { Store } from '../stores/store.model.js';
 import { StoreIntegration } from '../stores/storeIntegration.model.js';
-import { buildInstallUrl, handleCallback } from './shopify/oauth.js';
+import { buildInstallUrl, handleCallback, themeEditorUrl } from './shopify/oauth.js';
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: config.isTest ? 10_000 : 30, standardHeaders: 'draft-8', legacyHeaders: false });
@@ -22,9 +22,11 @@ const stateCookieOptions = () => ({ httpOnly: true, secure: config.isProd, sameS
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const resultPage = (title, body) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem;color:#1b2430}h1{font-size:1.4rem}</style></head>
-<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p></body></html>`;
+const resultPage = (title, body, action) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeHtml(title)}</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem;color:#1b2430}h1{font-size:1.4rem}a.btn{display:inline-block;padding:.7rem 1.1rem;border-radius:.5rem;background:#0b6e63;color:#fff;font-weight:600;text-decoration:none}</style></head>
+<body><h1>${escapeHtml(title)}</h1><p>${escapeHtml(body)}</p>${
+  action ? `<p>${escapeHtml(action.intro)}</p><p><a class="btn" href="${escapeHtml(action.href)}" target="_top" rel="noopener">${escapeHtml(action.label)}</a></p>` : ''
+}</body></html>`;
 
 // ---- Shopify app installation (OAuth authorization code grant, expiring offline tokens) ----
 router.get(
@@ -48,7 +50,14 @@ router.get(
       res
         .status(200)
         .type('html')
-        .send(resultPage('DealMate is connected', `${store.name} is connected. Our team will review the store before customers can start group purchases.`));
+        .send(
+          resultPage('DealMate is connected', `${store.name} is connected. Our team will review the store before customers can start group purchases.`, {
+            intro:
+              'Optional: add the "Buy together on DealMate" button to your product page. The theme editor opens with the DealMate block ready to place; nothing changes on your store until you save, and no theme code is edited.',
+            href: themeEditorUrl(req.query.shop),
+            label: 'Add the DealMate button to my theme',
+          }),
+        );
     } catch (err) {
       logger.warn({ err: err.message }, 'Shopify install failed');
       res.status(err.status ?? 500).type('html').send(resultPage('Installation failed', err.expose ? err.message : 'Something went wrong. Please try again.'));

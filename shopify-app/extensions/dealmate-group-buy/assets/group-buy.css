@@ -1,0 +1,63 @@
+.dealmate-gb {
+  margin: 0.75rem 0;
+}
+
+.dealmate-gb__button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  border: 2px solid var(--dm-accent, #0b6e63);
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.dealmate-gb--filled .dealmate-gb__button {
+  background: var(--dm-accent, #0b6e63);
+  color: var(--dm-on-accent, #fff);
+}
+
+.dealmate-gb--outline .dealmate-gb__button {
+  background: transparent;
+  color: var(--dm-accent, #0b6e63);
+}
+
+.dealmate-gb__button:hover {
+  opacity: 0.88;
+}
+
+.dealmate-gb__button:focus-visible {
+  outline: 2px solid var(--dm-accent, #0b6e63);
+  outline-offset: 3px;
+}
+
+.dealmate-gb__mark {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.dealmate-gb__note {
+  margin: 0.4rem 0 0;
+  font-size: 0.85em;
+  opacity: 0.75;
+  text-align: center;
+}
+
+.dealmate-gb__editor-note {
+  margin: 0.75rem 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px dashed currentColor;
+  font-size: 0.85em;
+  opacity: 0.7;
+}

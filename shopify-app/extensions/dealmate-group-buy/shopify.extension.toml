@@ -1,0 +1,6 @@
+# Theme app extension: storefront integration without editing theme code.
+# Merchants add the "DealMate group buy" block to the product template in the theme editor
+# (Customize → Product → Add block → Apps). Shopify removes it automatically when the app is uninstalled.
+name = "dealmate-group-buy"
+type = "theme"
+uid = "e44ebcb3-5fac-267d-0caf-6bf0cde480ff80413bb4"

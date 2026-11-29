@@ -1,8 +1,10 @@
 # DealMate Shopify app configuration. Publish with the Shopify CLI (see docs/INTEGRATIONS.md → Shopify):
 #   cd shopify-app && shopify app deploy
 # client_id: the app's Client ID from the Shopify Dev Dashboard (public value, not the secret).
+# Storefront integration is the theme app extension in extensions/dealmate-group-buy (deployed with the app);
+# the app never edits theme code.
 
-client_id = "REPLACE_WITH_SHOPIFY_CLIENT_ID"
+client_id = "a00d293fd036c9b59e8ac87543852cfb"
 name = "DealMate"
 application_url = "https://dealmatebackend-one.vercel.app/api/integrations/shopify/install"
 embedded = false
