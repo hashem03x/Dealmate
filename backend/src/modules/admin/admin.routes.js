@@ -7,7 +7,7 @@ import { asyncHandler, conflict, notFound, unprocessable } from '../../utils/err
 import { normalizeHostname } from '../../utils/url.js';
 import { audit, AuditLog } from '../audit/audit.js';
 import { GroupMember } from '../groups/groupMember.model.js';
-import { GroupPost } from '../groups/groupPost.model.js';
+import { GroupPost, TERMINAL_STATUSES } from '../groups/groupPost.model.js';
 import { closeGroup } from '../groups/groups.service.js';
 import { publicGroup } from '../groups/groups.view.js';
 import { refreshIntegrationHealth } from '../integrations/health.service.js';
@@ -18,6 +18,7 @@ import { CustomerOrder, GroupOrder } from '../orders/order.models.js';
 import { evaluateReadiness } from '../stores/readiness.service.js';
 import { Store } from '../stores/store.model.js';
 import { StoreIntegration } from '../stores/storeIntegration.model.js';
+import { User } from '../users/user.model.js';
 
 /** Platform operations only. Not a merchant dashboard. */
 const router = Router();
@@ -274,19 +275,84 @@ router.get(
   '/groups',
   validate({ query: z.object({ status: z.string().max(40).optional() }) }),
   asyncHandler(async (req, res) => {
-    const filter = req.validQuery.status ? { status: req.validQuery.status } : {};
-    const groups = await GroupPost.find(filter).sort({ updatedAt: -1 }).limit(100);
+    // status=active: every group that hasn't reached a final state (open, filling, in fulfilment…).
+    const { status } = req.validQuery;
+    const filter = status === 'active' ? { status: { $nin: TERMINAL_STATUSES } } : status ? { status } : {};
+    const groups = await GroupPost.find(filter).sort({ updatedAt: -1 }).limit(100).populate('creator', 'displayName');
     res.json({
       groups: groups.map((g) => ({
         id: String(g._id),
         title: g.product.title,
         storeName: g.storeName,
         status: g.status,
+        creatorName: g.creator?.displayName ?? null,
+        memberCount: g.memberCount,
         blockedReason: g.blockedReason ?? null,
         confirmedQuantity: g.confirmedQuantity,
         requiredQuantity: g.requiredQuantity,
         lastError: g.lifecycle?.lastError ?? null,
+        expiresAt: g.expiresAt,
+        createdAt: g.createdAt,
         updatedAt: g.updatedAt,
+      })),
+    });
+  }),
+);
+
+// ---- Registered users (ops view; never exposes password/token fields) ----
+const USERS_PAGE_SIZE = 50;
+const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+router.get(
+  '/users',
+  validate({
+    query: z.object({
+      search: z.string().trim().max(100).optional(),
+      role: z.enum(['user', 'admin']).optional(),
+      page: z.coerce.number().int().min(1).max(10_000).default(1),
+    }),
+  }),
+  asyncHandler(async (req, res) => {
+    const { search, role, page } = req.validQuery;
+    const filter = {};
+    if (role) filter.role = role;
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), 'i');
+      filter.$or = [{ email: rx }, { displayName: rx }, { phone: rx }];
+    }
+    const [total, users] = await Promise.all([
+      User.countDocuments(filter),
+      User.find(filter)
+        .select('email displayName phone role status emailVerifiedAt locale createdAt')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((page - 1) * USERS_PAGE_SIZE)
+        .limit(USERS_PAGE_SIZE),
+    ]);
+    const ids = users.map((u) => u._id);
+    const [created, joined] = await Promise.all([
+      GroupPost.aggregate([{ $match: { creator: { $in: ids } } }, { $group: { _id: '$creator', n: { $sum: 1 } } }]),
+      GroupMember.aggregate([{ $match: { user: { $in: ids }, status: 'ACTIVE' } }, { $group: { _id: '$user', n: { $sum: 1 } } }]),
+    ]);
+    const count = (rows) => new Map(rows.map((r) => [String(r._id), r.n]));
+    const createdBy = count(created);
+    const memberOf = count(joined);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      total,
+      page,
+      pageSize: USERS_PAGE_SIZE,
+      users: users.map((u) => ({
+        id: String(u._id),
+        displayName: u.displayName,
+        email: u.email,
+        phone: u.phone ?? null,
+        role: u.role,
+        status: u.status,
+        emailVerified: Boolean(u.emailVerifiedAt),
+        locale: u.locale,
+        createdAt: u.createdAt,
+        groupsCreated: createdBy.get(String(u._id)) ?? 0,
+        activeMemberships: memberOf.get(String(u._id)) ?? 0,
       })),
     });
   }),

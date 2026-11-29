@@ -1,6 +1,10 @@
 /**
- * Fetch-based API client. The access token lives in memory only; the refresh token is an httpOnly,
- * SameSite=Strict cookie scoped to /api/auth.
+ * Fetch-based API client. The access token lives in memory only; the refresh token is an httpOnly
+ * cookie scoped to /api/auth on the API's host.
+ *
+ * The API may be on another origin than the web app (production: VITE_DEV_API_ORIGIN). Every call,
+ * including the refresh, then goes to that origin with credentials so the browser stores and sends the
+ * refresh cookie; otherwise a reload or an expired access token silently logs the user out.
  *
  * Refresh tokens rotate and the server treats a reused token as theft (whole session revoked), so
  * refreshes must never overlap:
@@ -24,6 +28,8 @@ export class ApiError extends Error {
 
 /** Origin of the DealMate API (and its Socket.IO endpoint). Empty = same origin as the web app (dev proxy). */
 export const API_ORIGIN: string = import.meta.env.VITE_DEV_API_ORIGIN ?? '';
+/** Cookies must be sent explicitly when the API is on another origin. */
+const CREDENTIALS: RequestCredentials = API_ORIGIN ? 'include' : 'same-origin';
 
 let accessToken: string | null = null;
 const SESSION_HINT = 'dm_has_session';
@@ -58,7 +64,7 @@ export function onSessionEvent(fn: SessionListener) {
 let inflight: Promise<{ ok: boolean; user?: unknown }> | null = null;
 
 async function doRefresh(): Promise<{ ok: boolean; user?: unknown }> {
-  const res = await fetch('/api/auth/refresh', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+  const res = await fetch(`${API_ORIGIN}/api/auth/refresh`, { method: 'POST', credentials: CREDENTIALS }).catch(() => null);
   if (!res) return { ok: false, network: true } as { ok: boolean };
   if (!res.ok) {
     setAccessToken(null);
@@ -109,7 +115,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
       method,
       headers,
       body: opts.formData ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
-      credentials: 'same-origin',
+      credentials: CREDENTIALS,
       signal: opts.signal,
     });
   } catch (err) {

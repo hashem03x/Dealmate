@@ -10,10 +10,15 @@ import * as auth from './auth.service.js';
 const router = Router();
 const COOKIE = 'dm_rt';
 
+// Cross-site deployments (web app and API on different sites) need SameSite=None, which browsers only
+// accept with Secure; Partitioned (CHIPS) keeps the cookie usable where third-party cookies are blocked,
+// keyed to the web app's site. The Origin check below remains the CSRF defence for these endpoints.
+const crossSite = config.authCookieSameSite === 'none';
 const cookieOptions = () => ({
   httpOnly: true,
-  secure: config.isProd,
-  sameSite: 'strict',
+  secure: config.isProd || crossSite,
+  sameSite: config.authCookieSameSite,
+  ...(crossSite ? { partitioned: true } : {}),
   path: '/api/auth',
   maxAge: config.REFRESH_TOKEN_TTL_DAYS * 86400_000,
 });

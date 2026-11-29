@@ -25,6 +25,10 @@ const schema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32).optional(),
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  // SameSite of the refresh-token cookie. auto: Strict when the web app (PUBLIC_APP_URL) and the API
+  // (PUBLIC_API_URL) are on the same site, None (+ Secure, Partitioned) when they are on different sites,
+  // e.g. www.dealmate-eg.com → *.vercel.app, where a Strict/Lax cookie would never be sent.
+  AUTH_COOKIE_SAMESITE: z.enum(['auto', 'strict', 'lax', 'none']).default('auto'),
 
   // 32-byte key, base64 encoded. Used for AES-256-GCM encryption of store credentials at rest.
   CREDENTIALS_ENCRYPTION_KEY: z.string().optional(),
@@ -139,8 +143,23 @@ if (isProd && env.STORAGE_DRIVER === 'local') {
 if (!env.JWT_ACCESS_SECRET) env.JWT_ACCESS_SECRET = crypto.randomBytes(48).toString('hex');
 if (!env.CREDENTIALS_ENCRYPTION_KEY) env.CREDENTIALS_ENCRYPTION_KEY = crypto.randomBytes(32).toString('base64');
 
+// Hosting suffixes under which every subdomain is its own site (public suffix list entries).
+const SHARED_SUFFIXES = ['vercel.app', 'netlify.app', 'onrender.com', 'herokuapp.com', 'pages.dev', 'workers.dev', 'github.io', 'fly.dev', 'up.railway.app'];
+/** Approximate registrable domain ("site") of a URL, enough to tell whether two of our own hosts are same-site. */
+export function siteOf(url) {
+  const host = new URL(url).hostname.toLowerCase();
+  if (/^[\d.]+$/.test(host) || host === 'localhost' || !host.includes('.')) return host;
+  const shared = SHARED_SUFFIXES.find((s) => host === s || host.endsWith(`.${s}`));
+  const labels = host.split('.');
+  const keep = shared ? shared.split('.').length + 1 : labels.at(-2).length <= 3 && labels.at(-1).length === 2 && labels.length > 2 ? 3 : 2;
+  return labels.slice(-keep).join('.');
+}
+const authCookieSameSite =
+  env.AUTH_COOKIE_SAMESITE === 'auto' ? (siteOf(env.PUBLIC_APP_URL) === siteOf(env.PUBLIC_API_URL) ? 'strict' : 'none') : env.AUTH_COOKIE_SAMESITE;
+
 export const config = Object.freeze({
   ...env,
+  authCookieSameSite,
   isProd,
   isTest: env.NODE_ENV === 'test',
   corsOrigins: env.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean),

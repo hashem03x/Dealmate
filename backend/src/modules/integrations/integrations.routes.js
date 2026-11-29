@@ -53,7 +53,7 @@ router.get(
         .send(
           resultPage('DealMate is connected', `${store.name} is connected. Our team will review the store before customers can start group purchases.`, {
             intro:
-              'Optional: add the "Buy together on DealMate" button to your product page. The theme editor opens with the DealMate block ready to place; nothing changes on your store until you save, and no theme code is edited.',
+              'Optional: add the "Buy together on DealMate" button to your product page. The theme editor opens with the DealMate block ready to place; nothing changes on your store until you save, and no theme code is edited. If the editor says the block was not added, add it by hand: in the theme editor open the Product page, select the product information section, choose Add block → Apps → "DealMate group buy", then Save.',
             href: themeEditorUrl(req.query.shop),
             label: 'Add the DealMate button to my theme',
           }),

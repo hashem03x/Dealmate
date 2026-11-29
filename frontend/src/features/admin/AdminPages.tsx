@@ -23,7 +23,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useDeferredValue, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router';
 import { Bdi, ErrorState, GroupStatusPill, KeyValue, Money, PageHeader, StatusPill } from '../../components/common';
@@ -83,10 +83,12 @@ export function AdminHome() {
         <Tab value="stores" label={t('admin.stores')} />
         <Tab value="webhooks" label={t('admin.webhooks')} />
         <Tab value="groups" label={t('admin.groups')} />
+        <Tab value="users" label={t('admin.users')} />
       </Tabs>
       {tab === 'stores' && <StoresList />}
       {tab === 'webhooks' && <WebhookEvents />}
       {tab === 'groups' && <GroupsList />}
+      {tab === 'users' && <UsersList />}
     </>
   );
 }
@@ -479,20 +481,34 @@ function WebhookEvents() {
 
 const ADMIN_STATUSES: GroupStatus[] = ['OPEN', 'FULL', 'REVALIDATING', 'AWAITING_PAYMENT', 'AWAITING_MERCHANT_CONFIRMATION', 'PROCESSING', 'PARTIALLY_SHIPPED', 'SHIPPED', 'PARTIALLY_DELIVERED', 'COMPLETED', 'REJECTED', 'REFUND_PENDING'];
 
+interface AdminGroupRow {
+  id: string;
+  title: string;
+  storeName: string;
+  status: GroupStatus;
+  creatorName: string | null;
+  memberCount: number;
+  blockedReason: string | null;
+  confirmedQuantity: number;
+  requiredQuantity: number;
+  lastError: string | null;
+  expiresAt: string;
+  updatedAt: string;
+}
+
 function GroupsList() {
   const { t } = useTranslation();
   const f = useFormat();
-  const [status, setStatus] = useState('');
+  // Opens on the groups that are still running; "All" includes finished ones.
+  const [status, setStatus] = useState('active');
   const q = useQuery({
     queryKey: ['admin', 'groups', status],
-    queryFn: () =>
-      api<{ groups: Array<{ id: string; title: string; storeName: string; status: GroupStatus; blockedReason: string | null; confirmedQuantity: number; requiredQuantity: number; lastError: string | null; updatedAt: string }> }>(
-        `/admin/groups${status ? `?status=${status}` : ''}`,
-      ).then((r) => r.groups),
+    queryFn: () => api<{ groups: AdminGroupRow[] }>(`/admin/groups${status ? `?status=${status}` : ''}`).then((r) => r.groups),
   });
   return (
     <Stack spacing={2}>
       <TextField select size="small" label={t('admin.status')} value={status} onChange={(e) => setStatus(e.target.value)} sx={{ width: 280 }}>
+        <MenuItem value="active">{t('admin.currentGroups')}</MenuItem>
         <MenuItem value="">{t('admin.allStatuses')}</MenuItem>
         {ADMIN_STATUSES.map((s) => (
           <MenuItem key={s} value={s}>
@@ -500,8 +516,11 @@ function GroupsList() {
           </MenuItem>
         ))}
       </TextField>
+      {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.isPending ? (
         <Skeleton variant="rounded" height={160} />
+      ) : !q.data?.length ? (
+        <Typography color="text.secondary">{t('admin.noGroups')}</Typography>
       ) : (
         <Scroll>
           <Table size="small">
@@ -509,14 +528,17 @@ function GroupsList() {
               <TableRow>
                 <TableCell>{t('admin.group')}</TableCell>
                 <TableCell>{t('admin.store')}</TableCell>
+                <TableCell>{t('admin.creator')}</TableCell>
                 <TableCell>{t('admin.status')}</TableCell>
                 <TableCell>{t('admin.claimed')}</TableCell>
+                <TableCell>{t('admin.members')}</TableCell>
+                <TableCell>{t('admin.expires')}</TableCell>
                 <TableCell>{t('admin.blocked')}</TableCell>
                 <TableCell>{t('admin.updated')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {q.data?.map((g) => (
+              {q.data.map((g) => (
                 <TableRow key={g.id} hover>
                   <TableCell>
                     <Link component={RouterLink} to={`/admin/groups/${g.id}`}>
@@ -527,11 +549,16 @@ function GroupsList() {
                     <Bdi>{g.storeName}</Bdi>
                   </TableCell>
                   <TableCell>
+                    <Bdi>{g.creatorName ?? '—'}</Bdi>
+                  </TableCell>
+                  <TableCell>
                     <GroupStatusPill status={g.status} />
                   </TableCell>
                   <TableCell className="tnum">
                     {g.confirmedQuantity}/{g.requiredQuantity}
                   </TableCell>
+                  <TableCell className="tnum">{g.memberCount}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{f.dateTime(g.expiresAt)}</TableCell>
                   <TableCell dir="ltr">{g.blockedReason ?? g.lastError ?? ''}</TableCell>
                   <TableCell>{f.ago(g.updatedAt)}</TableCell>
                 </TableRow>
@@ -539,6 +566,135 @@ function GroupsList() {
             </TableBody>
           </Table>
         </Scroll>
+      )}
+    </Stack>
+  );
+}
+
+interface AdminUserRow {
+  id: string;
+  displayName: string;
+  email: string;
+  phone: string | null;
+  role: 'user' | 'admin';
+  status: 'ACTIVE' | 'SUSPENDED';
+  emailVerified: boolean;
+  locale: string;
+  createdAt: string;
+  groupsCreated: number;
+  activeMemberships: number;
+}
+
+function UsersList() {
+  const { t } = useTranslation();
+  const f = useFormat();
+  const [search, setSearch] = useState('');
+  const [role, setRole] = useState('');
+  const [page, setPage] = useState(1);
+  const term = useDeferredValue(search.trim());
+  const qs = new URLSearchParams({ page: String(page), ...(term ? { search: term } : {}), ...(role ? { role } : {}) });
+  const q = useQuery({
+    queryKey: ['admin', 'users', term, role, page],
+    queryFn: () => api<{ total: number; page: number; pageSize: number; users: AdminUserRow[] }>(`/admin/users?${qs}`),
+    placeholderData: (prev) => prev,
+  });
+  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+  return (
+    <Stack spacing={2}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
+        <TextField
+          size="small"
+          label={t('admin.searchUsers')}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
+          slotProps={{ htmlInput: { maxLength: 100 } }}
+          sx={{ width: { xs: '100%', sm: 320 } }}
+        />
+        <TextField
+          select
+          size="small"
+          label={t('admin.role')}
+          value={role}
+          onChange={(e) => {
+            setRole(e.target.value);
+            setPage(1);
+          }}
+          sx={{ width: 180 }}
+        >
+          <MenuItem value="">{t('admin.allStatuses')}</MenuItem>
+          <MenuItem value="user">user</MenuItem>
+          <MenuItem value="admin">admin</MenuItem>
+        </TextField>
+        {q.data && (
+          <Typography variant="body2" color="text.secondary" className="tnum">
+            {t('admin.usersTotal', { count: q.data.total })}
+          </Typography>
+        )}
+      </Stack>
+      {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
+      {q.isPending ? (
+        <Skeleton variant="rounded" height={200} />
+      ) : !q.data?.users.length ? (
+        <Typography color="text.secondary">{t('admin.noUsers')}</Typography>
+      ) : (
+        <Scroll>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell>{t('admin.name')}</TableCell>
+                <TableCell>{t('admin.email')}</TableCell>
+                <TableCell>{t('admin.phone')}</TableCell>
+                <TableCell>{t('admin.role')}</TableCell>
+                <TableCell>{t('admin.status')}</TableCell>
+                <TableCell>{t('admin.verified')}</TableCell>
+                <TableCell>{t('admin.groupsCreated')}</TableCell>
+                <TableCell>{t('admin.activeMemberships')}</TableCell>
+                <TableCell>{t('admin.joined')}</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {q.data.users.map((u) => (
+                <TableRow key={u.id} hover>
+                  <TableCell sx={{ fontWeight: 600 }}>
+                    <Bdi>{u.displayName}</Bdi>
+                  </TableCell>
+                  <TableCell dir="ltr" sx={{ textAlign: 'start' }}>
+                    {u.email}
+                  </TableCell>
+                  <TableCell dir="ltr" sx={{ textAlign: 'start', whiteSpace: 'nowrap' }}>
+                    {u.phone ?? '—'}
+                  </TableCell>
+                  <TableCell>{u.role === 'admin' ? <StatusPill tone="warning">admin</StatusPill> : 'user'}</TableCell>
+                  <TableCell>
+                    <StatusPill tone={u.status === 'ACTIVE' ? 'success' : 'danger'}>{u.status}</StatusPill>
+                  </TableCell>
+                  <TableCell>
+                    <Ok ok={u.emailVerified} />
+                  </TableCell>
+                  <TableCell className="tnum">{u.groupsCreated}</TableCell>
+                  <TableCell className="tnum">{u.activeMemberships}</TableCell>
+                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{f.dateTime(u.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Scroll>
+      )}
+      {pages > 1 && (
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
+          <Button size="small" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
+            {t('admin.prevPage')}
+          </Button>
+          <Typography variant="body2" className="tnum">
+            {page} / {pages}
+          </Typography>
+          <Button size="small" disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
+            {t('admin.nextPage')}
+          </Button>
+        </Stack>
       )}
     </Stack>
   );

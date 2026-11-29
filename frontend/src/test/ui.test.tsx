@@ -60,6 +60,7 @@ describe('RTL and translation in the UI', () => {
 describe('session refresh concurrency', () => {
   it('concurrent 401s share a single refresh request (no refresh-token reuse)', async () => {
     vi.resetModules();
+    vi.stubEnv('VITE_DEV_API_ORIGIN', ''); // same-origin setup, independent of a local .env
     const api = await import('../services/api');
     api.setAccessToken('expired-token');
     let refreshCalls = 0;
@@ -77,6 +78,25 @@ describe('session refresh concurrency', () => {
     expect(results).toHaveLength(3);
     expect(refreshCalls).toBe(1);
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('on a separate API origin, refreshes there and sends cookies (session survives reloads)', async () => {
+    vi.resetModules();
+    vi.stubEnv('VITE_DEV_API_ORIGIN', 'https://dealmatebackend-one.vercel.app');
+    const api = await import('../services/api');
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ accessToken: 'fresh', user: { id: 'u' } }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    // A reload starts with no access token: the session is restored from the refresh cookie alone.
+    await expect(api.refreshSession()).resolves.toMatchObject({ ok: true });
+    await api.api('/me');
+    const [refreshUrl, refreshInit] = fetchMock.mock.calls[0];
+    expect(refreshUrl).toBe('https://dealmatebackend-one.vercel.app/api/auth/refresh');
+    expect(refreshInit).toMatchObject({ method: 'POST', credentials: 'include' });
+    expect(fetchMock.mock.calls[1][0]).toBe('https://dealmatebackend-one.vercel.app/api/me');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ credentials: 'include' });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it('a failed refresh ends the session and notifies listeners', async () => {

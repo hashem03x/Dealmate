@@ -146,8 +146,16 @@ instances and one `worker` to exercise the multi-instance paths. See the staging
 ### Frontend
 * `cd frontend && npm ci && npm run build` → static files in `frontend/dist/`.
 * Serve from a CDN/static host with SPA fallback to `index.html`.
-* Same site as the API (e.g. `dealmate.example` + `api.dealmate.example`, or path routing `/api` on
-  one domain): the refresh cookie is `SameSite=Strict`, `Secure`, `HttpOnly`, path `/api/auth`.
+* **Login sessions** use a refresh cookie (`HttpOnly`, `Secure`, path `/api/auth`) that the web app
+  sends to the API. Its `SameSite` is chosen from `PUBLIC_APP_URL` and `PUBLIC_API_URL`
+  (`AUTH_COOKIE_SAMESITE=auto`, the default):
+  * **Same site** (e.g. `www.dealmate-eg.com` + `api.dealmate-eg.com`, or `/api` on one domain): `Strict`.
+  * **Different sites** (today: `www.dealmate-eg.com` → `dealmatebackend-one.vercel.app`): `None; Partitioned`.
+    Without this the browser never sends the cookie, and every reload logs the user out. Safari blocks
+    cookies across sites, so the recommended production setup is an `api.dealmate-eg.com` domain on the
+    backend project. Then set `PUBLIC_API_URL` and `VITE_DEV_API_ORIGIN` to it, and the cookie becomes `Strict`.
+  * The web app calls the API at `VITE_DEV_API_ORIGIN` with credentials, including `/api/auth/refresh`.
+    `CORS_ORIGINS` must list every web-app origin (`https://www.dealmate-eg.com,https://dealmate-eg.com`).
 * If assets (uploads) are served from another origin, set `VITE_ASSET_ORIGIN` at build time.
 
 ### Routing / load balancer
