@@ -53,7 +53,7 @@ export function LoginPage() {
   const from = (location.state as { from?: string } | null)?.from ?? '/';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const m = useMutation({ mutationFn: () => signIn(email, password), onSuccess: () => navigate(from, { replace: true }) });
+  const m = useMutation({ mutationFn: () => signIn(email, password), onSuccess: (me) => navigate(me.role === 'merchant' && from === '/' ? '/merchant' : from, { replace: true }) });
 
   if (user && !m.isSuccess) return <Navigate to={from} replace />;
   const submit = (e: FormEvent) => {
@@ -120,6 +120,12 @@ export function RegisterPage() {
           {t('auth.haveAccount')}{' '}
           <Link component={RouterLink} to="/login" state={location.state} sx={{ fontWeight: 600 }}>
             {t('nav.signIn')}
+          </Link>
+        </Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('merchantCta.short')}{' '}
+          <Link component={RouterLink} to="/merchant/register" sx={{ fontWeight: 600 }}>
+            {t('merchantCta.action')}
           </Link>
         </Typography>
       </Stack>

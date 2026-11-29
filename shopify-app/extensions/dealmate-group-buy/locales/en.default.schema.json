@@ -31,6 +31,29 @@
           "label": "Text colour (filled style)"
         }
       }
+    },
+    "badge": {
+      "name": "DealMate badge",
+      "settings": {
+        "style": {
+          "label": "Style",
+          "options": {
+            "light": "Light",
+            "dark": "Dark",
+            "brand": "DealMate green"
+          }
+        },
+        "align": {
+          "label": "Alignment",
+          "options": {
+            "start": "Start",
+            "center": "Center"
+          }
+        },
+        "show_text": {
+          "label": "Show description"
+        }
+      }
     }
   }
 }

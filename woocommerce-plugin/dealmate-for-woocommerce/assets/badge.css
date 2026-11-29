@@ -1,0 +1,11 @@
+.dealmate-badge{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;box-sizing:border-box;max-width:560px;padding:.85rem 1rem;border:1px solid #dce0da;border-radius:12px;background:#fff;color:#1a2421;font:inherit;line-height:1.35}
+.dealmate-badge--dark{background:#1a2421;border-color:#1a2421;color:#fff}
+.dealmate-badge--brand{background:#e3f0ec;border-color:#bcdcd3;color:#07534a}
+.dealmate-badge__mark{flex:none;width:36px;height:36px}
+.dealmate-badge__body{display:flex;flex-direction:column;gap:.15rem;flex:1 1 180px;min-width:0}
+.dealmate-badge__title{font-weight:700}
+.dealmate-badge__text{font-size:.9em;opacity:.8}
+.dealmate-badge__cta{flex:none;display:inline-block;padding:.55rem .9rem;border-radius:8px;background:#0b6e63;color:#fff!important;font-weight:600;text-decoration:none;white-space:nowrap}
+.dealmate-badge--dark .dealmate-badge__cta{background:#fff;color:#07534a!important}
+.dealmate-badge__cta:hover{opacity:.9}
+.dealmate-badge__cta:focus-visible{outline:2px solid #0b6e63;outline-offset:2px}

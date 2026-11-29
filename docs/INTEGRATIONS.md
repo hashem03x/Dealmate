@@ -50,6 +50,9 @@ authoritative ids, never from the pasted URL.
 
 ## Shopify (DealMate Shopify app)
 
+> Merchant self-service (signup, connecting from the portal, onboarding checklist, store badge): see [MERCHANT_PORTAL.md](MERCHANT_PORTAL.md).
+
+
 * **Install**: `GET /api/integrations/shopify/install?shop=<x>.myshopify.com` → OAuth authorization code
   grant → `GET /api/integrations/shopify/callback`. HMAC and `state` are verified; the token is requested
   with `expiring=1` (expiring offline tokens are mandatory for public apps). Access tokens (1 h) are

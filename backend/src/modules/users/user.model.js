@@ -8,7 +8,7 @@ const userSchema = new mongoose.Schema(
     displayName: { type: String, required: true, trim: true, minlength: 2, maxlength: 60 },
     phone: { type: String, trim: true, maxlength: 20 },
     avatarPath: { type: String },
-    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    role: { type: String, enum: ['user', 'merchant', 'admin'], default: 'user' },
     status: { type: String, enum: ['ACTIVE', 'SUSPENDED'], default: 'ACTIVE' },
     emailVerifiedAt: { type: Date },
     emailVerificationTokenHash: { type: String, select: false },

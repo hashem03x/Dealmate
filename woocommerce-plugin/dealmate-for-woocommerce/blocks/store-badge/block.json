@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 3,
+  "name": "dealmate/store-badge",
+  "version": "1.1.0",
+  "title": "DealMate store badge",
+  "category": "widgets",
+  "icon": "groups",
+  "description": "Shows “Available on DealMate” with a link to your store's DealMate offers — only while your store is active on DealMate.",
+  "keywords": ["dealmate", "badge", "group buying"],
+  "textdomain": "dealmate",
+  "attributes": {
+    "style": { "type": "string", "enum": ["light", "dark", "brand"], "default": "light" },
+    "showText": { "type": "boolean", "default": true }
+  },
+  "supports": { "html": false, "align": ["left", "center", "right", "wide"] }
+}

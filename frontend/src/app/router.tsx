@@ -4,6 +4,20 @@ import { createBrowserRouter, Link as RouterLink, useRouteError } from 'react-ro
 import { AdminGroupPage, AdminHome, AdminStorePage } from '../features/admin/AdminPages';
 import { ForgotPasswordPage, LoginPage, RegisterPage, RequireAdmin, RequireAuth, ResetPasswordPage, VerifyEmailPage } from '../features/auth/AuthPages';
 import { CreateGroupPage } from '../features/deals/CreateGroupPage';
+import {
+  MerchantAccount,
+  MerchantBadge,
+  MerchantGroupDetail,
+  MerchantGroups,
+  MerchantIntegration,
+  MerchantOnboarding,
+  MerchantOverview,
+  MerchantPortal,
+  MerchantStoreSetup,
+  RequireMerchant,
+} from '../features/merchant/MerchantPortal';
+import { MerchantSignupPage } from '../features/merchant/MerchantSignupPage';
+import { StorePage } from '../features/merchant/StorePage';
 import { DiscoverPage } from '../features/feed/DiscoverPage';
 import { GroupPage } from '../features/groups/GroupPage';
 import { MyGroupsPage } from '../features/groups/MyGroupsPage';
@@ -62,6 +76,26 @@ export const router = createBrowserRouter([
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/verify-email', element: <VerifyEmailPage /> },
       { path: '/groups/:id', element: <GroupPage /> },
+      { path: '/stores/:slug', element: <StorePage /> },
+      { path: '/merchant/register', element: <MerchantSignupPage /> },
+      {
+        path: '/merchant',
+        element: (
+          <RequireMerchant>
+            <MerchantPortal />
+          </RequireMerchant>
+        ),
+        children: [
+          { index: true, element: <MerchantOverview /> },
+          { path: 'store', element: <MerchantStoreSetup /> },
+          { path: 'integration', element: <MerchantIntegration /> },
+          { path: 'onboarding', element: <MerchantOnboarding /> },
+          { path: 'groups', element: <MerchantGroups /> },
+          { path: 'groups/:groupId', element: <MerchantGroupDetail /> },
+          { path: 'badge', element: <MerchantBadge /> },
+          { path: 'account', element: <MerchantAccount /> },
+        ],
+      },
       { path: '/start', element: authed(<CreateGroupPage />) },
       { path: '/me/groups', element: authed(<MyGroupsPage />) },
       { path: '/orders', element: authed(<OrdersPage />) },

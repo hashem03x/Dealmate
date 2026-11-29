@@ -2,10 +2,11 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { config } from '../../../config/env.js';
 import { logger } from '../../../config/logger.js';
-import { hmacHex, randomToken, timingSafeEqualStr } from '../../../utils/crypto.js';
-import { AppError, badRequest } from '../../../utils/errors.js';
+import { hmacHex, randomToken, sha256, timingSafeEqualStr } from '../../../utils/crypto.js';
+import { AppError, badRequest, conflict } from '../../../utils/errors.js';
 import { normalizeHostname } from '../../../utils/url.js';
 import { audit } from '../../audit/audit.js';
+import { ShopifyInstallClaim } from '../../merchant/shopifyClaim.model.js';
 import { Store } from '../../stores/store.model.js';
 import { StoreIntegration } from '../../stores/storeIntegration.model.js';
 import { refreshIntegrationHealth } from '../health.service.js';
@@ -15,6 +16,8 @@ import { exchangeToken, SHOP_DOMAIN_RE, shopifyGraphql } from './client.js';
 const stateSchema = new mongoose.Schema({
   state: { type: String, required: true, unique: true },
   shop: { type: String, required: true },
+  // Set when the install was started from the merchant portal (see merchant/shopifyClaim.model.js).
+  claim: { type: mongoose.Schema.Types.ObjectId },
   expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
 });
 const OAuthState = mongoose.models.ShopifyOAuthState || mongoose.model('ShopifyOAuthState', stateSchema);
@@ -41,21 +44,32 @@ export const THEME_BLOCK_HANDLE = 'group-buy-button';
  * Theme-editor deep link that opens the merchant's live theme on the product template with the
  * DealMate app block ready to add to the main product section. Nothing is added until the merchant saves.
  */
-export function themeEditorUrl(shopParam) {
+export function themeEditorUrl(shopParam, { template = 'product', handle = THEME_BLOCK_HANDLE, target = 'mainSection' } = {}) {
   const shop = normalizeShop(shopParam);
   const url = new URL(`https://${shop}/admin/themes/current/editor`);
-  url.searchParams.set('template', 'product');
-  url.searchParams.set('addAppBlockId', `${config.SHOPIFY_API_KEY}/${THEME_BLOCK_HANDLE}`);
-  url.searchParams.set('target', 'mainSection');
+  url.searchParams.set('template', template);
+  url.searchParams.set('addAppBlockId', `${config.SHOPIFY_API_KEY}/${handle}`);
+  url.searchParams.set('target', target);
   return url.toString();
 }
 
-/** Step 1: redirect the merchant to Shopify's authorization screen. */
-export async function buildInstallUrl(shopParam) {
+/** Handle of the "Available on DealMate" badge app block. */
+export const BADGE_BLOCK_HANDLE = 'dealmate-badge';
+
+/**
+ * Step 1: redirect the merchant to Shopify's authorization screen.
+ * `claimToken`: one-time token from the merchant portal linking this install to a merchant's store.
+ */
+export async function buildInstallUrl(shopParam, { claimToken } = {}) {
   assertShopifyConfigured();
   const shop = normalizeShop(shopParam);
+  let claim = null;
+  if (claimToken) {
+    claim = await ShopifyInstallClaim.findOne({ tokenHash: sha256(String(claimToken)), shop, usedAt: null, expiresAt: { $gt: new Date() } });
+    if (!claim) throw badRequest('INVALID_CLAIM', 'This connection link expired. Start again from your DealMate merchant dashboard.');
+  }
   const state = randomToken(24);
-  await OAuthState.create({ state, shop, expiresAt: new Date(Date.now() + 10 * 60_000) });
+  await OAuthState.create({ state, shop, claim: claim?._id, expiresAt: new Date(Date.now() + 10 * 60_000) });
   const url = new URL(`https://${shop}/admin/oauth/authorize`);
   url.searchParams.set('client_id', config.SHOPIFY_API_KEY);
   url.searchParams.set('scope', config.SHOPIFY_SCOPES);
@@ -151,6 +165,13 @@ export async function handleCallback(query, { cookieState } = {}) {
   if (!stateDoc) throw badRequest('INVALID_STATE', 'This installation link expired. Start the installation again.');
   if (typeof query.code !== 'string') throw badRequest('INVALID_CODE', 'Missing authorization code.');
 
+  // A portal install is linked to the merchant only now, after Shopify authenticated the shop owner.
+  let claim = null;
+  if (stateDoc.claim) {
+    claim = await ShopifyInstallClaim.findOneAndUpdate({ _id: stateDoc.claim, shop, usedAt: null }, { $set: { usedAt: new Date() } }, { new: true });
+    if (!claim) throw badRequest('INVALID_CLAIM', 'This connection link was already used. Start again from your DealMate merchant dashboard.');
+  }
+
   const creds = await exchangeToken(shop, { code: query.code, expiring: 1 });
 
   let integration = await StoreIntegration.findOne({ platform: 'shopify', externalShopId: shop }).select('+credentialsEnc');
@@ -162,9 +183,29 @@ export async function handleCallback(query, { cookieState } = {}) {
   let store;
   if (integration) {
     store = await Store.findById(integration.store);
+    if (claim) {
+      // Already installed (e.g. from the Shopify App Store): attach it to the merchant, unless another
+      // merchant manages it.
+      if (store.owner && !store.owner.equals(claim.user)) {
+        throw conflict('STORE_ALREADY_OWNED', 'This Shopify store is already managed by another DealMate merchant account. Contact DealMate support if this is your store.');
+      }
+      store.owner = claim.user;
+      if (!store._id.equals(claim.store)) await discardPlaceholderStore(claim.store, claim.user);
+    }
     store.domains = [...new Set([...store.domains, ...domains])];
     store.currency = meta.shop.currencyCode;
-    await store.save();
+    await saveStoreDomains(store);
+  } else if (claim) {
+    // First connection of the merchant's own store: its domains now come from Shopify (verified).
+    store = await Store.findOne({ _id: claim.store, owner: claim.user });
+    if (!store) throw badRequest('INVALID_CLAIM', 'This DealMate store no longer exists. Start again from your merchant dashboard.');
+    store.platform = 'shopify';
+    store.domains = domains;
+    store.currency = meta.shop.currencyCode;
+    await saveStoreDomains(store);
+    integration = (await StoreIntegration.findOne({ store: store._id }).select('+credentialsEnc')) ?? new StoreIntegration({ store: store._id, platform: 'shopify' });
+    integration.platform = 'shopify';
+    integration.externalShopId = shop;
   } else {
     const slugBase = meta.shop.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'store';
     store = await Store.create({
@@ -194,5 +235,23 @@ export async function handleCallback(query, { cookieState } = {}) {
     logger.error({ err, shop }, 'Shopify post-install setup incomplete');
   }
   await refreshIntegrationHealth(store._id);
-  return store;
+  return { store, merchantPortal: Boolean(claim) };
+}
+
+/** Saves a store whose domains changed; a domain held by another DealMate store is a conflict. */
+async function saveStoreDomains(store) {
+  try {
+    await store.save();
+  } catch (err) {
+    if (err?.code === 11000) throw conflict('DOMAIN_TAKEN', 'This store’s domain is already registered with another DealMate store. Contact DealMate support.');
+    throw err;
+  }
+}
+
+/** Removes a merchant's never-connected placeholder store when their shop turned out to exist already. */
+async function discardPlaceholderStore(storeId, userId) {
+  const integ = await StoreIntegration.findOne({ store: storeId });
+  if (integ?.connectionStatus === 'CONNECTED') return;
+  const removed = await Store.findOneAndDelete({ _id: storeId, owner: userId });
+  if (removed) await StoreIntegration.deleteOne({ store: storeId });
 }

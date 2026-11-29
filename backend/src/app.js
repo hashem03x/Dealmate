@@ -21,8 +21,10 @@ import webhookRoutes from './modules/integrations/webhooks.routes.js';
 import notificationRoutes from './modules/notifications/notifications.routes.js';
 import pushRoutes from './modules/notifications/push.routes.js';
 import { attachRealtimeLazily } from './modules/notifications/realtime.js';
+import merchantRoutes from './modules/merchant/merchant.routes.js';
 import orderRoutes from './modules/orders/orders.routes.js';
 import { paymentsAvailable } from './modules/payments/providers/index.js';
+import publicStoreRoutes from './modules/stores/public.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import { randomToken } from './utils/crypto.js';
 import { unavailable } from './utils/errors.js';
@@ -92,6 +94,8 @@ export function createApp({ ready } = {}) {
   app.use('/api/push', pushRoutes);
   app.use('/api/integrations', integrationRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/merchant', merchantRoutes);
+  app.use('/api', publicStoreRoutes);
   app.use('/api', groupRoutes);
   app.use('/api', orderRoutes);
 

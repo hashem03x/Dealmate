@@ -266,10 +266,16 @@ export async function createGroup(user, input) {
 
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export async function listFeed({ search, category, status = 'open', cursor, limit = 12 }) {
+export async function listFeed({ search, category, store, status = 'open', cursor, limit = 12 }) {
   const filter = { status: { $in: STATUS_GROUPS[status] ?? STATUS_GROUPS.open } };
   if (search) filter.searchText = { $regex: escapeRegex(search.toLowerCase()) };
   if (category) filter['product.category'] = category;
+  if (store) {
+    // Public store page: groups of one verified store, by its public slug.
+    const s = await Store.findOne({ slug: store, verificationStatus: 'VERIFIED' }).select('_id');
+    if (!s) return { groups: [], nextCursor: null };
+    filter.store = s._id;
+  }
   if (cursor) {
     const [ts, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
     const at = new Date(Number(ts));

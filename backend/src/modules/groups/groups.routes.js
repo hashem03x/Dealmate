@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { config } from '../../config/env.js';
-import { optionalAuth, requireAuth, requireVerifiedEmail } from '../../middleware/auth.js';
+import { optionalAuth, customersOnly, requireAuth, requireVerifiedEmail } from '../../middleware/auth.js';
 import { resolveLimiter, writeLimiter } from '../../middleware/rateLimit.js';
 import { idParams, objectId, validate } from '../../middleware/validate.js';
 import { asyncHandler } from '../../utils/errors.js';
@@ -44,6 +44,7 @@ router.get(
     query: z.object({
       search: z.string().trim().max(60).optional(),
       category: z.string().trim().max(80).optional(),
+      store: z.string().trim().toLowerCase().regex(/^[a-z0-9-]{1,80}$/).optional(),
       status: z.enum(['open', 'filled', 'ended']).default('open'),
       cursor: z.string().max(200).optional(),
       limit: z.coerce.number().int().min(1).max(30).default(12),
@@ -68,6 +69,7 @@ router.get(
 router.post(
   '/groups',
   requireAuth,
+  customersOnly,
   requireVerifiedEmail,
   writeLimiter,
   validate({
@@ -94,6 +96,7 @@ router.post(
 router.post(
   '/groups/:id/reservations',
   requireAuth,
+  customersOnly,
   requireVerifiedEmail,
   writeLimiter,
   validate({ params: idParams, body: z.object({ selection }) }),
@@ -111,6 +114,7 @@ router.post(
 router.post(
   '/reservations/:id/confirm',
   requireAuth,
+  customersOnly,
   requireVerifiedEmail,
   writeLimiter,
   validate({

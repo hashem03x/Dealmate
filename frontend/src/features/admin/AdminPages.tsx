@@ -32,6 +32,7 @@ import { useFormat } from '../../i18n/format';
 import { ApiError, api } from '../../services/api';
 import { tokens } from '../../theme/theme';
 import type { Group, GroupStatus } from '../../types';
+import type { ConnectionState, OnboardingStep, StoreState } from '../merchant/merchant';
 
 /** Internal operations area. Labels are translated; technical identifiers stay as-is for ops staff. */
 
@@ -62,6 +63,11 @@ interface AdminStore {
     lastWebhookAt: string | null;
   };
   readiness: { ready: boolean; eligible: boolean; checks: Check[] };
+  owner: null | { id: string; displayName: string; email: string; phone: string | null; status: string };
+  websiteUrl: string | null;
+  country: string | null;
+  onboarding: { status: StoreState; remaining: number; connection: ConnectionState; items: OnboardingStep[] };
+  activeGroups: number;
   createdAt: string;
 }
 
@@ -122,6 +128,8 @@ function StoresList() {
                 <TableCell>{t('admin.health')}</TableCell>
                 <TableCell>{t('admin.ready')}</TableCell>
                 <TableCell>{t('admin.groupBuying')}</TableCell>
+                <TableCell>{t('admin.owner')}</TableCell>
+                <TableCell>{t('admin.activeGroupsCol')}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -145,6 +153,21 @@ function StoresList() {
                     <Ok ok={s.readiness.ready} />
                   </TableCell>
                   <TableCell>{s.groupBuyingEnabled ? <StatusPill tone="success">{t('admin.on')}</StatusPill> : <StatusPill tone="ended">{t('admin.off')}</StatusPill>}</TableCell>
+                  <TableCell>
+                    {s.owner ? (
+                      <>
+                        <Bdi>{s.owner.displayName}</Bdi>
+                        <Typography variant="caption" component="div" dir="ltr" sx={{ textAlign: 'start' }}>
+                          {s.owner.email}
+                        </Typography>
+                      </>
+                    ) : (
+                      <Typography variant="caption" color="text.secondary">
+                        {t('admin.noOwner')}
+                      </Typography>
+                    )}
+                  </TableCell>
+                  <TableCell className="tnum">{s.activeGroups}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -292,6 +315,52 @@ export function AdminStorePage() {
           </Button>
         )}
       </Stack>
+
+      <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { md: 'minmax(0, 1fr) minmax(0, 1fr)' }, mb: 2.5 }}>
+        <Box sx={panel}>
+          <Typography variant="h4" component="h2" sx={{ mb: 1 }}>
+            {t('admin.merchantOwner')}
+          </Typography>
+          {s.owner ? (
+            <>
+              <KeyValue label={t('admin.name')}>
+                <Bdi>{s.owner.displayName}</Bdi>
+              </KeyValue>
+              <KeyValue label={t('admin.email')}>
+                <span dir="ltr">{s.owner.email}</span>
+              </KeyValue>
+              <KeyValue label={t('admin.phone')}>
+                <span dir="ltr">{s.owner.phone ?? '—'}</span>
+              </KeyValue>
+              <KeyValue label={t('admin.declaredWebsite')}>
+                <span dir="ltr">{s.websiteUrl ?? '—'}</span>
+              </KeyValue>
+            </>
+          ) : (
+            <Typography color="text.secondary">{t('admin.noOwnerBody')}</Typography>
+          )}
+          <KeyValue label={t('admin.activeGroupsCol')}>{s.activeGroups}</KeyValue>
+        </Box>
+        <Box sx={panel}>
+          <Typography variant="h4" component="h2" sx={{ mb: 1 }}>
+            {t('admin.merchantOnboarding')}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {t(`merchant.storeStatus.${s.onboarding.status}`)} · {t(`merchant.connection.${s.onboarding.connection}`)}
+          </Typography>
+          {s.onboarding.items.map((it) => (
+            <Stack key={it.key} direction="row" spacing={1.5} sx={{ alignItems: 'center', py: 0.4 }}>
+              <Ok ok={it.status === 'COMPLETED'} />
+              <Typography variant="body2" sx={{ flexGrow: 1 }}>
+                {t(`merchant.steps.${it.key}.title`)}
+              </Typography>
+              <Typography variant="caption" dir="ltr">
+                {it.status === 'COMPLETED' ? '' : (it.detail ?? it.status)}
+              </Typography>
+            </Stack>
+          ))}
+        </Box>
+      </Box>
 
       <Box sx={{ display: 'grid', gap: 2.5, gridTemplateColumns: { md: 'minmax(0, 1fr) minmax(0, 1fr)' } }}>
         <Box sx={panel}>
@@ -576,13 +645,14 @@ interface AdminUserRow {
   displayName: string;
   email: string;
   phone: string | null;
-  role: 'user' | 'admin';
+  role: 'user' | 'merchant' | 'admin';
   status: 'ACTIVE' | 'SUSPENDED';
   emailVerified: boolean;
   locale: string;
   createdAt: string;
   groupsCreated: number;
   activeMemberships: number;
+  storesOwned: number;
 }
 
 function UsersList() {
@@ -626,6 +696,7 @@ function UsersList() {
         >
           <MenuItem value="">{t('admin.allStatuses')}</MenuItem>
           <MenuItem value="user">user</MenuItem>
+          <MenuItem value="merchant">merchant</MenuItem>
           <MenuItem value="admin">admin</MenuItem>
         </TextField>
         {q.data && (
@@ -652,6 +723,7 @@ function UsersList() {
                 <TableCell>{t('admin.verified')}</TableCell>
                 <TableCell>{t('admin.groupsCreated')}</TableCell>
                 <TableCell>{t('admin.activeMemberships')}</TableCell>
+                <TableCell>{t('admin.storesOwned')}</TableCell>
                 <TableCell>{t('admin.joined')}</TableCell>
               </TableRow>
             </TableHead>
@@ -667,7 +739,7 @@ function UsersList() {
                   <TableCell dir="ltr" sx={{ textAlign: 'start', whiteSpace: 'nowrap' }}>
                     {u.phone ?? '—'}
                   </TableCell>
-                  <TableCell>{u.role === 'admin' ? <StatusPill tone="warning">admin</StatusPill> : 'user'}</TableCell>
+                  <TableCell>{u.role === 'admin' ? <StatusPill tone="warning">admin</StatusPill> : u.role === 'merchant' ? <StatusPill tone="progress">merchant</StatusPill> : 'user'}</TableCell>
                   <TableCell>
                     <StatusPill tone={u.status === 'ACTIVE' ? 'success' : 'danger'}>{u.status}</StatusPill>
                   </TableCell>
@@ -676,6 +748,7 @@ function UsersList() {
                   </TableCell>
                   <TableCell className="tnum">{u.groupsCreated}</TableCell>
                   <TableCell className="tnum">{u.activeMemberships}</TableCell>
+                  <TableCell className="tnum">{u.storesOwned}</TableCell>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{f.dateTime(u.createdAt)}</TableCell>
                 </TableRow>
               ))}

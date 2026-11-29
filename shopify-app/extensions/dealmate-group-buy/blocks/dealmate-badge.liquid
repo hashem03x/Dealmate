@@ -1,0 +1,74 @@
+{%- comment -%}
+  "Available on DealMate" store badge (theme app extension app block; any template).
+  Rendered hidden. assets/badge.js asks DealMate's public badge endpoint whether this shop is active on
+  DealMate right now (verified, connected, healthy, approved) and only then shows the badge, linking to
+  the store's public DealMate page. A store that isn't active shows nothing — never a false claim.
+  Only the shop's public myshopify domain is sent; no ids, keys or tokens are involved.
+{%- endcomment -%}
+{%- liquid
+  assign dealmate_api = 'https://dealmatebackend-one.vercel.app'
+  assign dealmate_home = 'https://www.dealmate-eg.com/'
+-%}
+<div
+  class="dealmate-badge dealmate-badge--{{ block.settings.style }} dealmate-badge--{{ block.settings.align }}"
+  data-dealmate-badge
+  data-dealmate-api="{{ dealmate_api }}"
+  data-dealmate-shop="{{ shop.permanent_domain | escape }}"
+  hidden
+  {{ block.shopify_attributes }}
+>
+  <svg class="dealmate-badge__mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <rect width="32" height="32" rx="8" fill="#0B6E63"/>
+    <rect x="6" y="12" width="5" height="8" rx="2" fill="#fff"/>
+    <rect x="13.5" y="12" width="5" height="8" rx="2" fill="#fff"/>
+    <rect x="21" y="12" width="5" height="8" rx="2" fill="none" stroke="#E9A23B" stroke-width="1.6" stroke-dasharray="2 1.6"/>
+  </svg>
+  <div class="dealmate-badge__body">
+    <strong class="dealmate-badge__title">{{ 'badge.title' | t }}</strong>
+    {%- if block.settings.show_text -%}
+      <span class="dealmate-badge__text">{{ 'badge.text' | t }}</span>
+    {%- endif -%}
+  </div>
+  <a class="dealmate-badge__cta" data-dealmate-link href="{{ dealmate_home }}" target="_blank" rel="noopener">{{ 'badge.cta' | t }}</a>
+</div>
+{%- if request.design_mode -%}
+  <p class="dealmate-badge__editor-note" data-dealmate-editor-note>{{ 'badge.editor_note' | t }}</p>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "t:blocks.badge.name",
+  "target": "section",
+  "stylesheet": "badge.css",
+  "javascript": "badge.js",
+  "settings": [
+    {
+      "type": "select",
+      "id": "style",
+      "label": "t:blocks.badge.settings.style.label",
+      "options": [
+        { "value": "light", "label": "t:blocks.badge.settings.style.options.light" },
+        { "value": "dark", "label": "t:blocks.badge.settings.style.options.dark" },
+        { "value": "brand", "label": "t:blocks.badge.settings.style.options.brand" }
+      ],
+      "default": "light"
+    },
+    {
+      "type": "select",
+      "id": "align",
+      "label": "t:blocks.badge.settings.align.label",
+      "options": [
+        { "value": "start", "label": "t:blocks.badge.settings.align.options.start" },
+        { "value": "center", "label": "t:blocks.badge.settings.align.options.center" }
+      ],
+      "default": "start"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_text",
+      "label": "t:blocks.badge.settings.show_text.label",
+      "default": true
+    }
+  ]
+}
+{% endschema %}

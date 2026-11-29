@@ -31,6 +31,29 @@
           "label": "لون النص (للشكل الملوّن)"
         }
       }
+    },
+    "badge": {
+      "name": "شارة DealMate",
+      "settings": {
+        "style": {
+          "label": "الشكل",
+          "options": {
+            "light": "فاتح",
+            "dark": "غامق",
+            "brand": "أخضر DealMate"
+          }
+        },
+        "align": {
+          "label": "المحاذاة",
+          "options": {
+            "start": "البداية",
+            "center": "النص"
+          }
+        },
+        "show_text": {
+          "label": "اعرض الوصف"
+        }
+      }
     }
   }
 }

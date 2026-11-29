@@ -19,14 +19,19 @@ import { evaluateReadiness } from '../stores/readiness.service.js';
 import { Store } from '../stores/store.model.js';
 import { StoreIntegration } from '../stores/storeIntegration.model.js';
 import { User } from '../users/user.model.js';
+import { onboardingChecklist } from '../merchant/onboarding.service.js';
 
 /** Platform operations only. Not a merchant dashboard. */
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
 
 async function storeView(store) {
-  const integration = await StoreIntegration.findOne({ store: store._id });
+  const integration = await StoreIntegration.findOne({ store: store._id }).select('+connectionCodeExpiresAt');
   const readiness = evaluateReadiness(store, integration);
+  const [owner, activeGroups] = await Promise.all([
+    store.owner ? User.findById(store.owner).select('displayName email phone status') : null,
+    GroupPost.countDocuments({ store: store._id, status: { $nin: TERMINAL_STATUSES } }),
+  ]);
   return {
     id: String(store._id),
     name: store.name,
@@ -43,6 +48,12 @@ async function storeView(store) {
     commissionRateBps: store.commissionRateBps,
     integration: integration ? integration.toOps() : null,
     readiness,
+    // Merchant portal: who manages the store, what they declared, and the onboarding state they see.
+    owner: owner ? { id: String(owner._id), displayName: owner.displayName, email: owner.email, phone: owner.phone ?? null, status: owner.status } : null,
+    websiteUrl: store.websiteUrl ?? null,
+    country: store.country ?? null,
+    onboarding: onboardingChecklist(store, integration),
+    activeGroups,
     createdAt: store.createdAt,
   };
 }
@@ -308,7 +319,7 @@ router.get(
   validate({
     query: z.object({
       search: z.string().trim().max(100).optional(),
-      role: z.enum(['user', 'admin']).optional(),
+      role: z.enum(['user', 'merchant', 'admin']).optional(),
       page: z.coerce.number().int().min(1).max(10_000).default(1),
     }),
   }),
@@ -329,13 +340,15 @@ router.get(
         .limit(USERS_PAGE_SIZE),
     ]);
     const ids = users.map((u) => u._id);
-    const [created, joined] = await Promise.all([
+    const [created, joined, stores] = await Promise.all([
       GroupPost.aggregate([{ $match: { creator: { $in: ids } } }, { $group: { _id: '$creator', n: { $sum: 1 } } }]),
       GroupMember.aggregate([{ $match: { user: { $in: ids }, status: 'ACTIVE' } }, { $group: { _id: '$user', n: { $sum: 1 } } }]),
+      Store.aggregate([{ $match: { owner: { $in: ids } } }, { $group: { _id: '$owner', n: { $sum: 1 } } }]),
     ]);
     const count = (rows) => new Map(rows.map((r) => [String(r._id), r.n]));
     const createdBy = count(created);
     const memberOf = count(joined);
+    const storesOf = count(stores);
     res.set('Cache-Control', 'no-store');
     res.json({
       total,
@@ -353,6 +366,7 @@ router.get(
         createdAt: u.createdAt,
         groupsCreated: createdBy.get(String(u._id)) ?? 0,
         activeMemberships: memberOf.get(String(u._id)) ?? 0,
+        storesOwned: storesOf.get(String(u._id)) ?? 0,
       })),
     });
   }),

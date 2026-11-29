@@ -29,7 +29,7 @@ function assertTrustedOrigin(req) {
   if (origin && !config.corsOrigins.includes(origin) && origin !== config.PUBLIC_APP_URL) throw forbidden();
 }
 
-const password = z
+export const password = z
   .string()
   .min(10, 'Use at least 10 characters.')
   .max(128)
@@ -47,7 +47,7 @@ const registerSchema = z.object({
   locale: z.enum(['en', 'ar']).optional(),
 });
 
-const sendSession = (res, user, session, status = 200) => {
+export const sendSession = (res, user, session, status = 200) => {
   res.cookie(COOKIE, session.refreshToken, cookieOptions());
   res.status(status).json({ user: user.toSelf(), accessToken: session.accessToken, expiresIn: session.expiresIn });
 };

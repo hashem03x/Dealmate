@@ -32,9 +32,9 @@ const resultPage = (title, body, action) => `<!doctype html><html lang="en"><hea
 router.get(
   '/shopify/install',
   limiter,
-  validate({ query: z.object({ shop: z.string().max(100) }).passthrough() }),
+  validate({ query: z.object({ shop: z.string().max(100), claim: z.string().min(20).max(100).optional() }).passthrough() }),
   asyncHandler(async (req, res) => {
-    const { url, state } = await buildInstallUrl(req.validQuery.shop);
+    const { url, state } = await buildInstallUrl(req.validQuery.shop, { claimToken: req.validQuery.claim });
     res.cookie(STATE_COOKIE, state, stateCookieOptions());
     res.redirect(302, url);
   }),
@@ -45,8 +45,10 @@ router.get(
   limiter,
   asyncHandler(async (req, res) => {
     try {
-      const store = await handleCallback(req.query, { cookieState: req.cookies?.[STATE_COOKIE] });
+      const { store, merchantPortal } = await handleCallback(req.query, { cookieState: req.cookies?.[STATE_COOKIE] });
       res.clearCookie(STATE_COOKIE, { ...stateCookieOptions(), maxAge: undefined });
+      // Started from the merchant portal: back to the merchant's integration page.
+      if (merchantPortal) return res.redirect(302, `${config.PUBLIC_APP_URL}/merchant/integration?store=${store._id}&shopify=connected`);
       res
         .status(200)
         .type('html')
@@ -91,7 +93,11 @@ router.post(
 
     const site = assertPublicHttpUrl(req.body.site_url);
     const store = await Store.findById(integration.store);
-    if (!store.domains.includes(normalizeHostname(site.hostname))) {
+    const host = normalizeHostname(site.hostname);
+    // Merchant-registered stores have no verified domain yet: the site must be the one the merchant
+    // declared. The domain is only claimed once DealMate's signed health check reaches this plugin.
+    const declared = store.websiteUrl ? normalizeHostname(new URL(store.websiteUrl).hostname) : null;
+    if (!(store.domains.includes(host) || (store.domains.length === 0 && declared === host))) {
       throw badRequest('DOMAIN_MISMATCH', 'This site address doesn’t match the store registered with DealMate.');
     }
 

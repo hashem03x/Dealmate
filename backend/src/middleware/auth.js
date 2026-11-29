@@ -63,3 +63,14 @@ export function requireVerifiedEmail(req, _res, next) {
   }
   next();
 }
+
+/**
+ * Group creation and joining are customer-only: merchant accounts manage and monitor their store,
+ * they never take part in groups (including their own store's).
+ */
+export function customersOnly(req, _res, next) {
+  if (req.user?.role === 'merchant') {
+    return next(new AppError(403, 'MERCHANT_ACCOUNT', 'Merchant accounts can’t create or join groups. Use a customer account to shop on DealMate.'));
+  }
+  next();
+}

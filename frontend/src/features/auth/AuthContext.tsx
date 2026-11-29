@@ -6,6 +6,18 @@ import { api, hasSessionHint, onSessionEvent, refreshSession, setAccessToken } f
 import { connectSocket, disconnectSocket } from '../../services/socket';
 import type { Me } from '../../types';
 
+export interface MerchantSignup {
+  displayName: string;
+  email: string;
+  phone: string;
+  password: string;
+  storeName: string;
+  platform: 'shopify' | 'woocommerce';
+  websiteUrl: string;
+  country: string;
+  acceptTerms: boolean;
+}
+
 interface AuthState {
   user: Me | null;
   ready: boolean;
@@ -13,6 +25,8 @@ interface AuthState {
   expired: boolean;
   signIn: (email: string, password: string) => Promise<Me>;
   register: (input: { email: string; password: string; displayName: string; phone?: string }) => Promise<Me>;
+  /** Merchant signup: a merchant account plus its first (unconnected) store, in one step. */
+  registerMerchant: (input: MerchantSignup) => Promise<Me>;
   signOut: () => Promise<void>;
   setUser: (u: Me) => void;
   /** Changes the interface language and saves it to the account when signed in. */
@@ -101,6 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       changeLanguage,
       signIn: async (email, password) => accept(await api<SessionResponse>('/auth/login', { body: { email, password } })),
       register: async (input) => accept(await api<SessionResponse>('/auth/register', { body: { ...input, locale: lang } })),
+      registerMerchant: async (input) => accept(await api<SessionResponse>('/merchant/register', { body: { ...input, locale: lang } })),
       signOut: async () => {
         await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
         setAccessToken(null);

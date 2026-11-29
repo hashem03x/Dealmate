@@ -34,7 +34,7 @@ class DealMate_Admin {
 			submit_button( __( 'Disconnect', 'dealmate' ), 'secondary' );
 			echo '</form>';
 		} else {
-			echo '<p>' . esc_html__( 'Enter the connection code DealMate sent you. It can be used once and expires after 24 hours.', 'dealmate' ) . '</p>';
+			echo '<p>' . esc_html__( 'Enter the DealMate API URL and the connection code from your DealMate merchant dashboard (Integration page). The code can be used once and expires after 24 hours.', 'dealmate' ) . '</p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 			wp_nonce_field( 'dealmate_connect' );
 			echo '<input type="hidden" name="action" value="dealmate_connect" />';
@@ -43,6 +43,8 @@ class DealMate_Admin {
 			submit_button( __( 'Connect to DealMate', 'dealmate' ) );
 			echo '</form>';
 		}
+		echo '<hr /><h2>' . esc_html__( 'Store badge', 'dealmate' ) . '</h2>';
+		echo '<p>' . esc_html__( 'Show “Available on DealMate” on your site with the “DealMate store badge” block, or the shortcode [dealmate_store_badge] (options: style="light|dark|brand", show_text="no"). It only appears while your store is active on DealMate.', 'dealmate' ) . '</p>';
 		echo '<hr /><h2>' . esc_html__( 'Order review', 'dealmate' ) . '</h2>';
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'dealmate_review_setting' );
@@ -97,6 +99,7 @@ class DealMate_Admin {
 				'webhook_url'    => esc_url_raw( $body['webhook_url'] ),
 			)
 		);
+		DealMate_Badge::flush();
 		wp_safe_redirect( $back );
 		exit;
 	}
@@ -107,6 +110,7 @@ class DealMate_Admin {
 		}
 		DealMate_Webhooks::send( 'plugin.disconnected', array() );
 		DealMate_Settings::clear();
+		DealMate_Badge::flush();
 		wp_safe_redirect( admin_url( 'admin.php?page=dealmate' ) );
 		exit;
 	}

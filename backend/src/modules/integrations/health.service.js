@@ -1,8 +1,26 @@
 import { logger } from '../../config/logger.js';
+import { normalizeHostname } from '../../utils/url.js';
 import { audit } from '../audit/audit.js';
 import { Store } from '../stores/store.model.js';
 import { MANDATORY_CAPABILITIES, StoreIntegration } from '../stores/storeIntegration.model.js';
 import { getAdapter } from './registry.js';
+
+/**
+ * A merchant-registered WooCommerce store gets its domain only once DealMate's signed request has
+ * reached the plugin on that site (the connection check just passed): that proves the merchant
+ * controls the site, so a typed-in URL never claims a domain.
+ */
+async function claimVerifiedDomain(store, integration) {
+  if (store.platform !== 'woocommerce' || store.domains.length > 0 || !integration.externalShopId) return;
+  const host = normalizeHostname(new URL(integration.externalShopId).hostname);
+  try {
+    await Store.updateOne({ _id: store._id, domains: { $size: 0 } }, { $set: { domains: [host] } });
+    store.domains = [host];
+  } catch (err) {
+    if (err?.code === 11000) throw new Error('This site’s domain is already registered with another DealMate store');
+    throw err;
+  }
+}
 
 /**
  * Runs a live connection check and capability probe through the adapter, and records the result.
@@ -24,6 +42,7 @@ export async function refreshIntegrationHealth(storeId) {
     const conn = await adapter.validateConnection(ctx);
     latencyMs = conn.latencyMs ?? null;
     if (!conn.ok) throw new Error(conn.error ?? 'Connection check failed');
+    await claimVerifiedDomain(store, integration);
     capabilities = await adapter.probeCapabilities(ctx);
     const missing = MANDATORY_CAPABILITIES.filter((k) => !capabilities[k]?.supported);
     status = missing.length ? 'DEGRADED' : 'HEALTHY';

@@ -12,10 +12,12 @@ import { RefreshToken } from './refreshToken.model.js';
 const DUMMY_HASH = await hashPassword(crypto.randomBytes(16).toString('hex'));
 const RESET_TTL_MS = 60 * 60_000;
 
-export async function register({ email, password, displayName, phone, locale }) {
+/** `role` is set by server code only (merchant signup); the public register route never passes it. */
+export async function register({ email, password, displayName, phone, locale }, { role = 'user' } = {}) {
+  if (!['user', 'merchant'].includes(role)) throw new Error(`register: role ${role} cannot be self-assigned`);
   const existing = await User.exists({ email: email.toLowerCase() });
   if (existing) throw conflict('EMAIL_TAKEN', 'An account with this email already exists. Try signing in.');
-  const user = await User.create({ email, displayName, phone, locale, passwordHash: await hashPassword(password) });
+  const user = await User.create({ email, displayName, phone, locale, role, passwordHash: await hashPassword(password) });
   await issueEmailVerification(user);
   return user;
 }

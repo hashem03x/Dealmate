@@ -66,3 +66,88 @@ describe('Shopify theme app extension', () => {
     expect(() => themeEditorUrl('evil.example.com')).toThrow();
   });
 });
+
+describe('"Available on DealMate" badge (Shopify app block)', () => {
+  const badgeLiquid = read('blocks/dealmate-badge.liquid');
+  const badgeSchema = JSON.parse(badgeLiquid.split('{% schema %}')[1].split('{% endschema %}')[0]);
+
+  /** Runs assets/badge.js against a stub page; returns the badge element after the script settled. */
+  async function runBadge(response) {
+    const vm = await import('node:vm');
+    const link = { href: 'https://www.dealmate-eg.com/' };
+    const badge = { hidden: true, dataset: { dealmateApi: 'https://api.example', dealmateShop: 'hala.myshopify.com' }, querySelector: () => link, parentElement: { querySelector: () => null } };
+    const calls = [];
+    const context = {
+      document: { readyState: 'complete', querySelectorAll: () => [badge], addEventListener: () => {} },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      fetch: async (url, opts) => {
+        calls.push([url, opts]);
+        if (response instanceof Error) throw response;
+        return { ok: true, json: async () => response };
+      },
+      encodeURIComponent,
+      JSON,
+      Date,
+    };
+    vm.runInNewContext(read('assets/badge.js'), context);
+    await new Promise((r) => setTimeout(r, 10));
+    return { badge, link, calls };
+  }
+
+  it('is a section app block with resolved EN/AR translations', () => {
+    expect(badgeSchema.target).toBe('section');
+    expect(badgeSchema.enabled_on).toBeUndefined(); // any template
+    for (const locale of ['en.default', 'ar']) {
+      const schemaLocale = json(`locales/${locale}.schema.json`);
+      for (const k of JSON.stringify(badgeSchema).match(/t:[\w.]+/g).map((x) => x.slice(2))) expect(typeof lookup(schemaLocale, k), k).toBe('string');
+      for (const k of ['badge.title', 'badge.text', 'badge.cta', 'badge.editor_note']) expect(typeof lookup(json(`locales/${locale}.json`), k), k).toBe('string');
+    }
+    expect(lookup(json('locales/en.default.json'), 'badge.title')).toBe('Available on DealMate');
+  });
+
+  it('starts hidden and sends only the public shop domain', () => {
+    expect(badgeLiquid).toMatch(/data-dealmate-badge[\s\S]*?\bhidden\b/);
+    expect(badgeLiquid).toContain('data-dealmate-shop="{{ shop.permanent_domain | escape }}"');
+    const markup = badgeLiquid.replace(/\{%-? comment -?%\}[\s\S]*?\{%-? endcomment -?%\}/, '');
+    expect(markup).not.toMatch(/token|secret|api_key|customer\./i);
+  });
+
+  it('shows the badge only when DealMate says the store is active', async () => {
+    const on = await runBadge({ active: true, name: 'Hala', url: 'https://www.dealmate-eg.com/stores/hala-1a2b3c' });
+    expect(on.badge.hidden).toBe(false);
+    expect(on.link.href).toBe('https://www.dealmate-eg.com/stores/hala-1a2b3c');
+    expect(on.calls[0][0]).toBe('https://api.example/api/public/badge?shop=hala.myshopify.com');
+    expect(on.calls[0][1]).toEqual({ credentials: 'omit' });
+
+    for (const response of [{ active: false }, { active: 'yes', url: 'https://x' }, { active: true, url: 'javascript:alert(1)' }, { active: true }, new Error('offline')]) {
+      expect((await runBadge(response)).badge.hidden, JSON.stringify(response)).toBe(true);
+    }
+  });
+});
+
+describe('WooCommerce plugin badge (block + shortcode)', () => {
+  const plugin = path.resolve(ext, '../../../woocommerce-plugin/dealmate-for-woocommerce');
+  const php = (p) => fs.readFileSync(path.join(plugin, p), 'utf8');
+  const badge = php('includes/class-dealmate-badge.php');
+
+  it('registers the shortcode and a server-rendered block', () => {
+    expect(php('dealmate-for-woocommerce.php')).toMatch(/require_once DEALMATE_DIR \. '\/includes\/class-dealmate-badge\.php';[\s\S]*DealMate_Badge::init\(\);/);
+    expect(badge).toContain("add_shortcode( 'dealmate_store_badge'");
+    expect(badge).toContain("'render_callback' => array( __CLASS__, 'render_block' )");
+    const block = JSON.parse(php('blocks/store-badge/block.json'));
+    expect(block).toMatchObject({ name: 'dealmate/store-badge', apiVersion: 3 });
+    expect(php('blocks/store-badge/editor.js')).toContain("registerBlockType('dealmate/store-badge'");
+    expect(php('blocks/store-badge/editor.js')).toMatch(/save: function \(\) \{ return null; \}/);
+  });
+
+  it('never claims availability unless DealMate confirms it, and prints nothing secret', () => {
+    // Not connected → no request, inactive; anything but active === true with an https URL → inactive.
+    expect(badge).toMatch(/if \( ! DealMate_Settings::is_connected\(\) \) \{\s*return array\( 'active' => false/);
+    expect(badge).toContain("true === ( $body['active'] ?? false ) && isset( $body['url'] ) && 0 === strpos( (string) $body['url'], 'https://' )");
+    expect(badge).toMatch(/if \( ! \$status\['active'\] \) \{\s*return '';/);
+    expect(badge).toContain("/api/public/badge?shop=");
+    // Output is escaped and never includes integration credentials.
+    expect(badge).not.toMatch(/api_secret|webhook_secret|integration_id/);
+    for (const call of badge.match(/\$html \.= .*$/gm)) expect(call).toMatch(/esc_(html|attr|url)|^\$html \.= '<\/?div|\$mark|'<\/div>'/);
+  });
+});

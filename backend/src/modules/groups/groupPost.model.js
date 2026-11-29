@@ -114,5 +114,6 @@ groupSchema.index({ 'product.category': 1, status: 1, createdAt: -1 });
 groupSchema.index({ creator: 1, createdAt: -1 });
 groupSchema.index({ dealKey: 1, createdAt: -1 });
 groupSchema.index({ store: 1, status: 1 });
+groupSchema.index({ store: 1, createdAt: -1, _id: -1 }); // merchant dashboard group lists
 
 export const GroupPost = mongoose.models.GroupPost || mongoose.model('GroupPost', groupSchema);

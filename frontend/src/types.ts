@@ -22,7 +22,7 @@ export interface Me {
   displayName: string;
   phone: string | null;
   avatarUrl: string | null;
-  role: 'user' | 'admin';
+  role: 'user' | 'merchant' | 'admin';
   locale: 'en' | 'ar';
   emailVerified: boolean;
   createdAt: string;

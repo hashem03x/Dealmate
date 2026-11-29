@@ -1,11 +1,13 @@
 import {
   faArrowLeft,
+  faAward,
   faBagShopping,
   faBell,
   faCompass,
   faGlobe,
   faPlus,
   faScrewdriverWrench,
+  faStore,
   faUser,
   faUserGroup,
   type IconDefinition,
@@ -71,7 +73,7 @@ function TopNavLink({ to, label }: { to: string; label: string }) {
   );
 }
 
-type BottomKey = 'nav.deals' | 'nav.myGroups' | 'nav.create' | 'nav.orders' | 'nav.account';
+type BottomKey = 'nav.deals' | 'nav.myGroups' | 'nav.create' | 'nav.orders' | 'nav.account' | 'nav.dashboard' | 'nav.storeGroups' | 'nav.badge';
 const BOTTOM: Array<{ to: string; label: BottomKey; icon: IconDefinition; primary?: boolean }> = [
   { to: '/', label: 'nav.deals', icon: faCompass },
   { to: '/me/groups', label: 'nav.myGroups', icon: faUserGroup },
@@ -79,12 +81,21 @@ const BOTTOM: Array<{ to: string; label: BottomKey; icon: IconDefinition; primar
   { to: '/orders', label: 'nav.orders', icon: faBagShopping },
   { to: '/profile', label: 'nav.account', icon: faUser },
 ];
+// Merchant accounts don't shop or start groups: their tab bar is the merchant portal.
+const MERCHANT_BOTTOM: typeof BOTTOM = [
+  { to: '/', label: 'nav.deals', icon: faCompass },
+  { to: '/merchant', label: 'nav.dashboard', icon: faStore, primary: true },
+  { to: '/merchant/groups', label: 'nav.storeGroups', icon: faUserGroup },
+  { to: '/merchant/badge', label: 'nav.badge', icon: faAward },
+  { to: '/merchant/account', label: 'nav.account', icon: faUser },
+];
 
 /** Mobile tab bar: the five real journeys, with "start a group" as the raised centre action. */
-function BottomNav() {
+function BottomNav({ merchant = false }: { merchant?: boolean }) {
   const { t } = useTranslation();
   const location = useLocation();
-  const isActive = (to: string) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to));
+  const items = merchant ? MERCHANT_BOTTOM : BOTTOM;
+  const isActive = (to: string) => (to === '/' || to === '/merchant' ? location.pathname === to : location.pathname.startsWith(to));
   return (
     <Box
       component="nav"
@@ -101,7 +112,7 @@ function BottomNav() {
       }}
     >
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', height: 64, alignItems: 'stretch' }}>
-        {BOTTOM.map((n) => {
+        {items.map((n) => {
           const active = isActive(n.to);
           return (
             <Box component="li" key={n.to} sx={{ display: 'flex' }}>
@@ -147,7 +158,7 @@ function BottomNav() {
 }
 
 /** Detail pages get a back affordance — essential in the installed app, which has no browser back button. */
-const DETAIL = /^\/(groups|orders)\/[^/]+|^\/(notifications|start)$/;
+const DETAIL = /^\/(groups|orders|stores)\/[^/]+|^\/merchant\/groups\/[^/]+|^\/(notifications|start)$/;
 
 /** Language switch: always shows the *other* language in its own script. */
 export function LanguageSwitch({ compact = false }: { compact?: boolean }) {
@@ -183,6 +194,7 @@ export function AppLayout() {
   const end = dir === 'rtl' ? 'left' : 'right';
 
   const showBack = !desktop && DETAIL.test(location.pathname);
+  const merchant = user?.role === 'merchant';
   useEffect(() => {
     // Viewing a group / starting one counts as engagement for the (never first-visit) install banner.
     if (/^\/(groups\/|start)/.test(location.pathname)) recordEngagement();
@@ -206,19 +218,25 @@ export function AppLayout() {
           </Box>
           {desktop && (
             <Stack component="nav" aria-label={t('nav.main')} direction="row" spacing={0.5}>
-              {NAV.filter((n) => (!n.auth || user) && n.to !== '/start').map((n) => (
+              {NAV.filter((n) => (!n.auth || (user && !merchant)) && n.to !== '/start').map((n) => (
                 <TopNavLink key={n.to} to={n.to} label={t(n.label)} />
               ))}
+              {merchant && <TopNavLink to="/merchant" label={t('nav.merchantDashboard')} />}
             </Stack>
           )}
           <Box sx={{ flexGrow: 1 }} />
           {user ? (
             <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: 'center' }}>
-              {desktop && (
-                <Button component={RouterLink} to="/start" variant="contained" startIcon={<FontAwesomeIcon icon={faPlus} />}>
-                  {t('nav.startGroup')}
-                </Button>
-              )}
+              {desktop &&
+                (merchant ? (
+                  <Button component={RouterLink} to="/merchant" variant="contained" startIcon={<FontAwesomeIcon icon={faStore} />}>
+                    {t('nav.merchantDashboard')}
+                  </Button>
+                ) : (
+                  <Button component={RouterLink} to="/start" variant="contained" startIcon={<FontAwesomeIcon icon={faPlus} />}>
+                    {t('nav.startGroup')}
+                  </Button>
+                ))}
               {desktop && <LanguageSwitch compact />}
               <IconButton component={RouterLink} to="/notifications" aria-label={unread ? t('nav.notificationsUnread', { count: unread }) : t('nav.notifications')}>
                 <Badge badgeContent={unread} color="warning" max={99}>
@@ -246,6 +264,14 @@ export function AppLayout() {
                   </ListItemIcon>
                   {t('nav.profileAndAddresses')}
                 </MenuItem>
+                {merchant && (
+                  <MenuItem component={RouterLink} to="/merchant" onClick={() => setMenuEl(null)}>
+                    <ListItemIcon>
+                      <FontAwesomeIcon icon={faStore} />
+                    </ListItemIcon>
+                    {t('nav.merchantDashboard')}
+                  </MenuItem>
+                )}
                 {user.role === 'admin' && (
                   <MenuItem component={RouterLink} to="/admin" onClick={() => setMenuEl(null)}>
                     <ListItemIcon>
@@ -268,6 +294,11 @@ export function AppLayout() {
             </Stack>
           ) : (
             <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: 'center' }}>
+              {desktop && (
+                <Button component={RouterLink} to="/merchant/register" color="secondary" sx={{ whiteSpace: 'nowrap' }}>
+                  {t('nav.forMerchants')}
+                </Button>
+              )}
               <LanguageSwitch compact />
               <Button component={RouterLink} to="/login" state={{ from: location.pathname }} color="secondary" sx={{ whiteSpace: 'nowrap', px: { xs: 1, sm: 2 } }}>
                 {t('nav.signIn')}
@@ -291,7 +322,7 @@ export function AppLayout() {
         </Container>
       </Box>
 
-      {!desktop && <BottomNav />}
+      {!desktop && <BottomNav merchant={merchant} />}
       <InstallBanner />
       <UpdateToast />
     </Box>
