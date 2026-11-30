@@ -5,6 +5,7 @@ import { GroupPost } from '../modules/groups/groupPost.model.js';
 import { classifyOffer, closeGroup, rejectChangedOffer } from '../modules/groups/groups.service.js';
 import { refreshIntegrationHealth } from '../modules/integrations/health.service.js';
 import { ACTIONABLE_STATUSES, advanceGroup } from '../modules/orders/fulfillment.service.js';
+import { expirePrelaunchGroups } from '../modules/prelaunch/prelaunch.service.js';
 import { releaseExpiredReservations, warnExpiringReservations } from '../modules/reservations/reservations.service.js';
 import { StoreIntegration } from '../modules/stores/storeIntegration.model.js';
 import { runExclusive } from './jobLock.js';
@@ -78,6 +79,7 @@ const JOBS = [
   { name: 'reservations.release', everyMs: 0, run: releaseExpiredReservations },
   { name: 'reservations.warn', everyMs: 0, run: warnExpiringReservations },
   { name: 'groups.expire', everyMs: 0, run: expireGroups },
+  { name: 'prelaunch.expire', everyMs: 60_000, run: expirePrelaunchGroups },
   { name: 'groups.revalidate-open', everyMs: 5 * 60_000, run: revalidateOpenGroups },
   { name: 'groups.lifecycle', everyMs: 0, run: advanceLifecycle },
   { name: 'integrations.health', everyMs: () => Math.max(5, Math.floor(config.INTEGRATION_HEALTH_MAX_AGE_MINUTES / 2)) * 60_000, run: healthChecks },

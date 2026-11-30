@@ -21,6 +21,7 @@ import { Shipment } from '../shipments/shipment.model.js';
 import { evaluateReadiness } from '../stores/readiness.service.js';
 import { Store } from '../stores/store.model.js';
 import { StoreIntegration } from '../stores/storeIntegration.model.js';
+import { isPrelaunchGroupId } from '../prelaunch/guards.js';
 import { CustomerOrder, GroupOrder } from './order.models.js';
 
 /**
@@ -87,6 +88,8 @@ const resetRetry = (groupId) =>
 
 /** Advances one group as far as it can go right now. Safe to call concurrently from many workers. */
 export async function advanceGroup(groupId) {
+  // Purchase orchestration never runs for Pre-Launch Groups (demand collection only).
+  if (await isPrelaunchGroupId(groupId)) return null;
   const now = new Date();
   const group = await GroupPost.findOneAndUpdate(
     {

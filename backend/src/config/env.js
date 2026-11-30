@@ -47,6 +47,14 @@ const schema = z.object({
   // OPEN groups are re-checked against the store's live offer at this interval.
   OPEN_GROUP_REVALIDATE_MINUTES: z.coerce.number().int().min(5).default(30),
   INTEGRATION_HEALTH_MAX_AGE_MINUTES: z.coerce.number().int().min(1).default(60),
+
+  // ---- Pre-Launch Groups (demand collection for non-partner stores; never payable) ----
+  PRELAUNCH_ENABLED: bool(true),
+  // Read public product pages to suggest title/image/price (SSRF-guarded). false = manual details only.
+  PRELAUNCH_FETCH_PAGES: bool(true),
+  PRELAUNCH_MAX_DURATION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  PRELAUNCH_MAX_TARGET_UNITS: z.coerce.number().int().min(2).max(10000).default(500),
+  PRELAUNCH_MAX_UNITS_PER_MEMBER: z.coerce.number().int().min(1).max(1000).default(20),
   JOBS_ENABLED: bool(true),
   JOBS_INTERVAL_MS: z.coerce.number().int().min(1000).default(15000),
 

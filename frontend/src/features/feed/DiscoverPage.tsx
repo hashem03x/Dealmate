@@ -8,6 +8,7 @@ import { Link as RouterLink, useSearchParams } from 'react-router';
 import { Bdi, EmptyState, ErrorState } from '../../components/common';
 import { cardGridSx, GroupCard, GroupCardSkeleton } from '../../components/GroupCard';
 import { MerchantCta } from '../merchant/MerchantSignupPage';
+import { PrelaunchFeedSection } from '../prelaunch/PrelaunchFeed';
 import { api } from '../../services/api';
 import { tokens } from '../../theme/theme';
 import type { Group } from '../../types';
@@ -271,6 +272,7 @@ export function DiscoverPage() {
           </>
         )}
       </Box>
+      <PrelaunchFeedSection />
       {(!user || user.role === 'user') && <MerchantCta />}
       {!user && <Faq />}
     </>

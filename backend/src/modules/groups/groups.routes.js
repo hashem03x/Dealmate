@@ -29,7 +29,14 @@ router.post(
   resolveLimiter,
   validate({ body: z.object({ url: z.string().trim().min(4, 'Paste a product link.').max(2048) }) }),
   asyncHandler(async (req, res) => {
-    const result = await resolveDealUrl(req.body.url, { findActiveGroup: groups.findActiveGroupSummary });
+    let result;
+    try {
+      result = await resolveDealUrl(req.body.url, { findActiveGroup: groups.findActiveGroupSummary });
+    } catch (err) {
+      // Not a DealMate partner (yet): the customer can still start a Pre-Launch Group (interest only).
+      if (err?.code === 'STORE_NOT_SUPPORTED') err.details = { ...err.details, prelaunch: config.PRELAUNCH_ENABLED };
+      throw err;
+    }
     res.json({
       ...result,
       limits: { minDurationHours: config.GROUP_MIN_DURATION_HOURS, maxDurationHours: config.GROUP_MAX_DURATION_HOURS },

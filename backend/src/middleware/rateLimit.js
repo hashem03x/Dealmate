@@ -23,4 +23,6 @@ const make = (name, windowMs, limit, message) =>
 export const globalLimiter = make('global', 60_000, 300, 'Too many requests. Please slow down.');
 export const authLimiter = make('auth', 15 * 60_000, 20, 'Too many sign-in attempts. Try again in a few minutes.');
 export const resolveLimiter = make('resolve', 60_000, 20, 'Too many link checks. Try again in a minute.');
-export const writeLimiter = make('write', 60_000, 30, 'Too many actions in a short time. Try again in a minute.');
+// Each preview may read one external product page, so it is limited more tightly than link checks.
+export const previewLimiter = make('prelaunch-preview', 60_000, 10, 'Too many link checks. Try again in a minute.');
+export const writeLimiter =make('write', 60_000, 30, 'Too many actions in a short time. Try again in a minute.');

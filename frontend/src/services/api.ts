@@ -138,6 +138,35 @@ export async function api<T>(path: string, opts: RequestOptions = {}, retried = 
   return data as T;
 }
 
+/** Downloads an authenticated file (e.g. an admin CSV export) and hands it to the browser. */
+export async function apiDownload(path: string, filename: string, retried = false): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+  let res: Response;
+  try {
+    res = await fetch(`${API_ORIGIN}/api${path}`, { headers, credentials: CREDENTIALS });
+  } catch {
+    throw new ApiError(0, 'NETWORK', 'You appear to be offline. Check your connection and try again.');
+  }
+  if (res.status === 401 && !retried && accessToken) {
+    const r = await refreshSession();
+    if (r.ok) return apiDownload(path, filename, true);
+  }
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    throw new ApiError(res.status, data?.error?.code ?? 'UNKNOWN', data?.error?.message ?? 'Something went wrong. Please try again.', data?.error?.details);
+  }
+  const blob = await res.blob();
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
+
 /** Resolves relative asset paths (uploads, sandbox images) against the API origin. */
 export function assetUrl(url: string | null | undefined): string | undefined {
   if (!url) return undefined;

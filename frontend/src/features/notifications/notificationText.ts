@@ -17,8 +17,9 @@ export function notificationText(t: TFunction, lang: Lang, n: AppNotification): 
   if (typeof p.quantity === 'number') values.items = t('common.items', { count: p.quantity });
   if (typeof p.remaining === 'number') values.items = t('common.items', { count: p.remaining });
   if (typeof p.deadline === 'string') values.deadline = formatDateTime(p.deadline, lang);
-  if (typeof p.reason === 'string') values.reason = tDyn(t, `reason.${p.reason}`, t('reason.default'));
-  if (typeof p.status === 'string') values.status = tDyn(t, `paymentStatus.${p.status}`, p.status);
+  const prelaunch = n.type.startsWith('PRELAUNCH_');
+  if (typeof p.reason === 'string') values.reason = prelaunch ? tDyn(t, `prelaunch.blocked.${p.reason}`, t('prelaunch.blocked.default')) : tDyn(t, `reason.${p.reason}`, t('reason.default'));
+  if (typeof p.status === 'string') values.status = prelaunch ? tDyn(t, `prelaunch.status.${p.status}.label`, p.status) : tDyn(t, `paymentStatus.${p.status}`, p.status);
   if (typeof p.amount === 'number' && typeof p.currency === 'string') values.amount = formatMoney(p.amount, p.currency, lang);
 
   let body = tDyn(t, `n.${n.type}.body`, n.body ?? '', values);

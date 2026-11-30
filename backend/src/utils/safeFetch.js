@@ -4,7 +4,8 @@ import { Agent, fetch as undiciFetch } from 'undici';
 import { AppError } from './errors.js';
 
 /**
- * Outbound HTTP for integration APIs only. User-pasted URLs are never fetched.
+ * Outbound HTTP for integration APIs. User-pasted URLs are never fetched here; product pages of
+ * non-partner stores are read only through utils/pageFetch.js, which uses the same guarded agent.
  *
  * Protections:
  *  - http/https only, no embedded credentials, default ports only
@@ -101,7 +102,8 @@ function guardedLookup(hostname, options, callback) {
   });
 }
 
-const guardedAgent = new Agent({
+/** Agent whose DNS lookups refuse non-public addresses at connect time (shared by every outbound fetch). */
+export const guardedAgent = new Agent({
   connect: { lookup: guardedLookup, timeout: 5000 },
   headersTimeout: 10000,
   bodyTimeout: 10000,

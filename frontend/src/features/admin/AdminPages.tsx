@@ -33,6 +33,7 @@ import { ApiError, api } from '../../services/api';
 import { tokens } from '../../theme/theme';
 import type { Group, GroupStatus } from '../../types';
 import type { ConnectionState, OnboardingStep, StoreState } from '../merchant/merchant';
+import { DemandTab } from './AdminDemand';
 
 /** Internal operations area. Labels are translated; technical identifiers stay as-is for ops staff. */
 
@@ -90,11 +91,13 @@ export function AdminHome() {
         <Tab value="webhooks" label={t('admin.webhooks')} />
         <Tab value="groups" label={t('admin.groups')} />
         <Tab value="users" label={t('admin.users')} />
+        <Tab value="demand" label={t('admin.demand')} />
       </Tabs>
       {tab === 'stores' && <StoresList />}
       {tab === 'webhooks' && <WebhookEvents />}
       {tab === 'groups' && <GroupsList />}
       {tab === 'users' && <UsersList />}
+      {tab === 'demand' && <DemandTab />}
     </>
   );
 }

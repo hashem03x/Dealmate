@@ -6,6 +6,7 @@ import { GroupMember } from '../groups/groupMember.model.js';
 import { GroupPost } from '../groups/groupPost.model.js';
 import { notify } from '../notifications/notifications.service.js';
 import { CustomerOrder } from '../orders/order.models.js';
+import { assertNotPrelaunchGroup, isPrelaunchGroupId } from '../prelaunch/guards.js';
 import { Payment, PaymentTransaction, Refund } from './payment.models.js';
 import { activePaymentProvider, getPaymentProvider, paymentsAvailable } from './providers/index.js';
 
@@ -33,6 +34,8 @@ const RELEASES_LIVE_SLOT = ['FAILED', 'CANCELLED'];
  * are only placed once every member's share is secured.
  */
 export async function startPayment(user, groupId, idempotencyKey) {
+  // Pre-Launch Groups (non-partner stores) collect interest only: never a payment, whatever the client sends.
+  await assertNotPrelaunchGroup(groupId);
   if (!paymentsAvailable()) {
     throw unavailable('PAYMENTS_UNAVAILABLE', 'Payments aren’t available yet. We’ll notify you as soon as checkout opens.');
   }
@@ -129,6 +132,11 @@ const PURCHASE_LIVE = ['AWAITING_PAYMENT', 'AWAITING_MERCHANT_CONFIRMATION', 'PA
 export async function applyProviderEvent(providerName, evt) {
   const payment = await Payment.findOne({ provider: providerName, providerPaymentId: evt.providerPaymentId });
   if (!payment) return { applied: false };
+  // Defence in depth: a payment can never be tied to a Pre-Launch Group, so no event may move one to paid.
+  if (await isPrelaunchGroupId(payment.group)) {
+    await audit({ actorType: 'payment_provider', action: 'payment.prelaunch_refused', entityType: 'Payment', entityId: payment._id });
+    return { applied: false, ignored: true };
+  }
 
   try {
     await PaymentTransaction.create({

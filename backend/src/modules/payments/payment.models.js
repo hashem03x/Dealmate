@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { refusePrelaunchReference } from '../prelaunch/guards.js';
 
 export const PAYMENT_STATUSES = [
   'CREATED',
@@ -44,6 +45,8 @@ paymentSchema.index({ provider: 1, providerPaymentId: 1 }, { unique: true, parti
 paymentSchema.index({ customerOrder: 1, status: 1 });
 paymentSchema.index({ liveFor: 1 }, { unique: true, partialFilterExpression: { liveFor: { $type: 'string' } } });
 paymentSchema.index({ group: 1 });
+// Pre-Launch Groups can never be paid for, ordered, shipped or invoiced (see prelaunch/guards.js).
+paymentSchema.pre('validate', refusePrelaunchReference());
 
 /** Immutable ledger of provider-confirmed money movements. */
 const transactionSchema = new mongoose.Schema(

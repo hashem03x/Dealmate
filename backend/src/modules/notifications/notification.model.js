@@ -18,6 +18,14 @@ export const NOTIFICATION_TYPES = [
   'SHIPMENT_DISPATCHED',
   'SHIPMENT_DELIVERED',
   'REFUND_STATUS',
+  // Pre-Launch Groups (interest only — never payments or orders)
+  'PRELAUNCH_CREATED',
+  'PRELAUNCH_JOINED',
+  'PRELAUNCH_COMPLETED',
+  'PRELAUNCH_CLOSED',
+  'PRELAUNCH_STATUS',
+  'PRELAUNCH_REVALIDATION_BLOCKED',
+  'PRELAUNCH_FINAL_OFFER',
 ];
 
 const schema = new mongoose.Schema(

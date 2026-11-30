@@ -2,6 +2,7 @@ import { Box, Button, Typography } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { createBrowserRouter, Link as RouterLink, useRouteError } from 'react-router';
 import { AdminGroupPage, AdminHome, AdminStorePage } from '../features/admin/AdminPages';
+import { AdminDemandStorePage, AdminPrelaunchGroupPage } from '../features/admin/AdminDemand';
 import { ForgotPasswordPage, LoginPage, RegisterPage, RequireAdmin, RequireAuth, ResetPasswordPage, VerifyEmailPage } from '../features/auth/AuthPages';
 import { CreateGroupPage } from '../features/deals/CreateGroupPage';
 import {
@@ -23,6 +24,8 @@ import { GroupPage } from '../features/groups/GroupPage';
 import { MyGroupsPage } from '../features/groups/MyGroupsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { OrderPage, OrdersPage } from '../features/orders/OrdersPages';
+import { PrelaunchCreatePage } from '../features/prelaunch/PrelaunchCreatePage';
+import { PrelaunchGroupPage } from '../features/prelaunch/PrelaunchGroupPage';
 import { ProfilePage } from '../features/profile/ProfilePage';
 import { AppLayout } from '../layouts/AppLayout';
 
@@ -76,6 +79,8 @@ export const router = createBrowserRouter([
       { path: '/reset-password', element: <ResetPasswordPage /> },
       { path: '/verify-email', element: <VerifyEmailPage /> },
       { path: '/groups/:id', element: <GroupPage /> },
+      { path: '/prelaunch/start', element: authed(<PrelaunchCreatePage />) },
+      { path: '/prelaunch/:id', element: <PrelaunchGroupPage /> },
       { path: '/stores/:slug', element: <StorePage /> },
       { path: '/merchant/register', element: <MerchantSignupPage /> },
       {
@@ -105,6 +110,8 @@ export const router = createBrowserRouter([
       { path: '/admin', element: admin(<AdminHome />) },
       { path: '/admin/stores/:id', element: admin(<AdminStorePage />) },
       { path: '/admin/groups/:id', element: admin(<AdminGroupPage />) },
+      { path: '/admin/demand/:id', element: admin(<AdminDemandStorePage />) },
+      { path: '/admin/prelaunch/:id', element: admin(<AdminPrelaunchGroupPage />) },
       { path: '*', element: <NotFound /> },
     ],
   },

@@ -24,6 +24,8 @@ import { attachRealtimeLazily } from './modules/notifications/realtime.js';
 import merchantRoutes from './modules/merchant/merchant.routes.js';
 import orderRoutes from './modules/orders/orders.routes.js';
 import { paymentsAvailable } from './modules/payments/providers/index.js';
+import prelaunchAdminRoutes from './modules/prelaunch/prelaunch.admin.routes.js';
+import prelaunchRoutes from './modules/prelaunch/prelaunch.routes.js';
 import publicStoreRoutes from './modules/stores/public.routes.js';
 import userRoutes from './modules/users/users.routes.js';
 import { randomToken } from './utils/crypto.js';
@@ -85,7 +87,7 @@ export function createApp({ ready } = {}) {
     }
   });
   app.get('/api/config', (_req, res) =>
-    res.json({ paymentsAvailable: paymentsAvailable(), sandbox: !config.isProd && config.ENABLE_SANDBOX_STORE }),
+    res.json({ paymentsAvailable: paymentsAvailable(), sandbox: !config.isProd && config.ENABLE_SANDBOX_STORE, prelaunchEnabled: config.PRELAUNCH_ENABLED }),
   );
 
   app.use('/api/auth', authRoutes);
@@ -93,9 +95,11 @@ export function createApp({ ready } = {}) {
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/push', pushRoutes);
   app.use('/api/integrations', integrationRoutes);
+  app.use('/api/admin/prelaunch', prelaunchAdminRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/merchant', merchantRoutes);
   app.use('/api', publicStoreRoutes);
+  app.use('/api', prelaunchRoutes);
   app.use('/api', groupRoutes);
   app.use('/api', orderRoutes);
 

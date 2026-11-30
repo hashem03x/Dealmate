@@ -67,6 +67,7 @@ care as the database. Rotating it requires a re-encryption script (not yet writt
 | `PAYMENT_PROVIDER` | | `none` until a payment model is approved (see below) |
 | `RESERVATION_HOLD_MINUTES`, `GROUP_MIN/MAX_DURATION_HOURS`, `PAYMENT_WINDOW_HOURS`, `FULL_GROUP_MAX_WAIT_HOURS`, `OPEN_GROUP_REVALIDATE_MINUTES`, `INTEGRATION_HEALTH_MAX_AGE_MINUTES` | | business timing; defaults documented in `.env.example` |
 | `REQUIRE_VERIFIED_EMAIL`, `SMTP_URL`, `MAIL_FROM` | | email provider not chosen yet |
+| `PRELAUNCH_ENABLED`, `PRELAUNCH_FETCH_PAGES`, `PRELAUNCH_MAX_DURATION_DAYS`, `PRELAUNCH_MAX_TARGET_UNITS`, `PRELAUNCH_MAX_UNITS_PER_MEMBER` | | Pre-Launch Groups (interest only, never payable); defaults true/true/30/500/20. `PRELAUNCH_FETCH_PAGES=false` stops the API from reading public product pages. See `docs/PRELAUNCH_GROUPS.md` |
 | `ENABLE_SANDBOX_STORE` | | must be unset/false in production |
 
 **The server refuses to start in production** when: secrets are missing; `ENABLE_SANDBOX_STORE=true`;

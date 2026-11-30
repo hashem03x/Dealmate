@@ -43,12 +43,22 @@ function durationOptions(t: TFunction, min: number, max: number) {
     .map((h) => ({ hours: h, label: h < 24 ? t('create.hours', { count: h }) : t('create.days', { count: h / 24 }) }));
 }
 
-function UnsupportedStore({ message }: { message: string }) {
+function UnsupportedStore({ message, prelaunchUrl }: { message: string; prelaunchUrl?: string | null }) {
   const { t } = useTranslation();
   return (
     <Alert severity="info" icon={<FontAwesomeIcon icon={faStore} />} sx={{ bgcolor: '#EEF1EC', color: tokens.ink }}>
       <AlertTitle>{t('create.unsupportedTitle')}</AlertTitle>
       {message}
+      {prelaunchUrl && (
+        <Box sx={{ mt: 1.5 }}>
+          <Typography variant="body2" sx={{ mb: 1 }}>
+            {t('prelaunch.offer')}
+          </Typography>
+          <Button component={RouterLink} to={`/prelaunch/start?url=${encodeURIComponent(prelaunchUrl)}`} variant="contained" size="small">
+            {t('prelaunch.startCta')}
+          </Button>
+        </Box>
+      )}
     </Alert>
   );
 }
@@ -169,7 +179,7 @@ export function CreateGroupPage() {
             helperText={resolveError?.code === 'INVALID_URL' ? errorText(t, resolveError) : t('create.linkHelp')}
             slotProps={{ input: { startAdornment: <InputAdornment position="start"><FontAwesomeIcon icon={faLink} style={{ color: tokens.inkSubtle }} /></InputAdornment> }, htmlInput: { inputMode: 'url', maxLength: 2048, dir: 'ltr' } }}
           />
-          {resolveError?.code === 'STORE_NOT_SUPPORTED' && <UnsupportedStore message={errorText(t, resolveError)} />}
+          {resolveError?.code === 'STORE_NOT_SUPPORTED' && <UnsupportedStore message={errorText(t, resolveError)} prelaunchUrl={resolveError.details?.prelaunch ? url.trim() : null} />}
           {resolveError && !['STORE_NOT_SUPPORTED', 'INVALID_URL'].includes(resolveError.code) && <Alert severity="warning">{errorText(t, resolveError)}</Alert>}
           <Box>
             <Button type="submit" variant="contained" size="large" disabled={!url.trim() || resolve.isPending || !online} startIcon={resolve.isPending ? <CircularProgress size={16} color="inherit" /> : undefined}>

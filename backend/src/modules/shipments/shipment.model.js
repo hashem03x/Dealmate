@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { refusePrelaunchReference } from '../prelaunch/guards.js';
 
 /** Merchant-supplied shipment for one customer order. DealMate never invents shipment data. */
 const schema = new mongoose.Schema(
@@ -23,6 +24,8 @@ const schema = new mongoose.Schema(
 );
 schema.index({ store: 1, externalShipmentId: 1 }, { unique: true });
 schema.index({ customerOrder: 1 });
+// Pre-Launch Groups can never be paid for, ordered, shipped or invoiced (see prelaunch/guards.js).
+schema.pre('validate', refusePrelaunchReference({ viaCustomerOrder: true }));
 
 schema.methods.toOwner = function toOwner() {
   return {

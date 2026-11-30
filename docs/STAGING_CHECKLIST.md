@@ -48,3 +48,12 @@ https, ≥ 2 `api` instances + 1 `worker`). Record the result of every step.
 - [ ] While a group is FULL/paying/confirming, a new group for the same deal is refused (DEAL_IN_PROGRESS); after payment completes it is allowed.
 - [ ] Disabling the offer at the store closes its open groups within `OPEN_GROUP_REVALIDATE_MINUTES`; members notified in their language.
 - [ ] Payment deadline with partial payment → authorizations voided, no merchant orders.
+
+## Pre-Launch Groups (non-partner stores)
+- [ ] Unsupported store link on /start → "Start a Pre-Launch Group"; preview fills title/image/price from the page (or allows manual entry); details show as not verified.
+- [ ] The warning (EN/AR) appears on create, group page, join and My groups; badge PRE-LAUNCH GROUP; no payment, checkout or order controls anywhere.
+- [ ] www / tracking / variant links of one product resolve to the same group; a partner store's link is redirected to the regular flow.
+- [ ] Joining with several units, overfill refused, target reached → COMPLETED (not an order).
+- [ ] `POST /api/groups/<pre-launch id>/payments` → 409 PRE_LAUNCH_NOT_PURCHASABLE.
+- [ ] Admin → Store demand: figures match the groups; CSV export; outreach message copies in EN/AR; no customer names/emails.
+- [ ] Store set to ACTIVE_PARTNER only with an eligible linked store on the same domain; revalidation blocks on price change/out of stock and notifies; members accept → sent to the partner group.

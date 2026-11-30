@@ -1,7 +1,11 @@
 # Store integrations
 
-DealMate only works with stores whose integration is connected, healthy, fully capable and explicitly
-enabled. Everything else gets: *"This store isn't supported by DealMate yet…"* — and nothing is created.
+DealMate only runs purchasable groups for stores whose integration is connected, healthy, fully capable and
+explicitly enabled. Everything else gets: *"This store isn't supported by DealMate yet…"* — and nothing is
+created. That response now carries `details.prelaunch: true`: the customer can start a **Pre-Launch Group**
+instead, which only records interest and never reaches an integration, a payment or an order
+(`docs/PRELAUNCH_GROUPS.md`). A store becomes a partner — and its reached-target Pre-Launch Groups eligible
+for revalidation — only through the readiness model below.
 
 ## Readiness model
 

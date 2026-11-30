@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { refusePrelaunchReference } from '../prelaunch/guards.js';
 
 /**
  * Commission accrual per customer order, based on the rate agreed with the merchant
@@ -20,6 +21,8 @@ const schema = new mongoose.Schema(
 );
 schema.index({ customerOrder: 1 }, { unique: true });
 schema.index({ store: 1, status: 1 });
+// Pre-Launch Groups can never be paid for, ordered, shipped or invoiced (see prelaunch/guards.js).
+schema.pre('validate', refusePrelaunchReference());
 
 export const Commission = mongoose.models.Commission || mongoose.model('Commission', schema);
 

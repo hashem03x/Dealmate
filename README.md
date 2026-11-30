@@ -5,17 +5,21 @@ DealMate reads the store's bundle offer through the integration, and other custo
 the bundle. When every item is claimed, the store gets one linked order per customer — each with its own
 address, payment and tracking.
 
+For stores that aren't DealMate partners yet, customers can start a **Pre-Launch Group** from any product
+link. It only collects interest (who wants it, which variant, how many): no payment, no order. Operations use
+the aggregated demand to invite the store to partner (see `docs/PRELAUNCH_GROUPS.md`).
+
 ```
 backend/                 Node.js (ESM) + Express 5 + MongoDB/Mongoose + Socket.IO   — modular monolith
   src/modules/           auth, users, stores, deals, integrations/{shopify,woocommerce,sandbox},
                          groups, reservations, orders, payments, shipments, commissions,
-                         notifications, admin, audit
+                         notifications, admin, audit, merchant, prelaunch (open-web demand)
   src/jobs/              reservation sweeper, group expiry, lifecycle worker, integration health
   test/                  vitest + supertest against a real in-memory MongoDB replica set
 frontend/                React 19 + TypeScript + Vite + MUI 9 + FontAwesome + React Router 7 + TanStack Query
 woocommerce-plugin/      "DealMate for WooCommerce" WordPress plugin (merchant side)
 shopify-app/             Shopify app configuration
-docs/                    INTEGRATIONS.md, DEPLOYMENT.md
+docs/                    INTEGRATIONS.md, DEPLOYMENT.md, MERCHANT_PORTAL.md, PRELAUNCH_GROUPS.md
 ```
 
 ## Run locally
@@ -70,7 +74,11 @@ The app is bilingual: Arabic (RTL) and English (LTR). See `frontend/README.md`.
 * Holds are atomic, guarded single-document updates; expired holds are released by the sweeper.
 * Group state is backend-owned (`groups/stateMachine.js`); there is no API that accepts a status.
 * Store credentials are encrypted at rest and never serialised; webhook signatures are verified;
-  pasted URLs are never fetched (SSRF guard for all outbound calls).
+  every outbound call goes through the SSRF guard (public addresses only, checked at connect time).
+* Pre-Launch Groups (non-partner stores) can never be paid for, ordered or shipped: separate
+  collections, explicit service guards and model hooks on Payment / CustomerOrder / GroupOrder /
+  Commission / Shipment. Product pages are read only to suggest details, through the SSRF guard
+  (`utils/pageFetch.js`), and those details are shown as unverified.
 
-See `docs/INTEGRATIONS.md`, `docs/DEPLOYMENT.md` and `docs/STAGING_CHECKLIST.md` for platform details,
+See `docs/INTEGRATIONS.md`, `docs/PRELAUNCH_GROUPS.md`, `docs/MERCHANT_PORTAL.md`, `docs/DEPLOYMENT.md` and `docs/STAGING_CHECKLIST.md` for platform details,
 deployment (local / staging / production) and what is still blocked.

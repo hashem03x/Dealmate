@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { refusePrelaunchReference } from '../prelaunch/guards.js';
 import { lineSchema } from '../groups/groupMember.model.js';
 
 const historySchema = new mongoose.Schema(
@@ -28,6 +29,8 @@ const groupOrderSchema = new mongoose.Schema(
   { timestamps: true },
 );
 groupOrderSchema.index({ group: 1 }, { unique: true });
+// Pre-Launch Groups can never be paid for, ordered, shipped or invoiced (see prelaunch/guards.js).
+groupOrderSchema.pre('validate', refusePrelaunchReference());
 
 export const CUSTOMER_ORDER_STATUSES = [
   // DealMate-side record created at revalidation; nothing exists at the merchant yet.
@@ -104,6 +107,8 @@ customerOrderSchema.index({ groupOrder: 1, member: 1 }, { unique: true });
 customerOrderSchema.index({ store: 1, externalOrderId: 1 }, { unique: true, partialFilterExpression: { externalOrderId: { $type: 'string' } } });
 customerOrderSchema.index({ user: 1, createdAt: -1 });
 customerOrderSchema.index({ group: 1 });
+// Pre-Launch Groups can never be paid for, ordered, shipped or invoiced (see prelaunch/guards.js).
+customerOrderSchema.pre('validate', refusePrelaunchReference());
 
 customerOrderSchema.methods.pushStatus = function pushStatus(status, source, note) {
   if (this.status === status) return false;
