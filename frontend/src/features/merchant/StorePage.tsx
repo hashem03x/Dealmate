@@ -43,7 +43,7 @@ export function StorePage() {
 
   if (q.isPending) return <Skeleton variant="rounded" height={180} />;
   if (q.isError) {
-    if (q.error instanceof ApiError && q.error.status === 404) return <EmptyState title={t('storePage.notFoundTitle')} body={t('storePage.notFoundBody')} action={{ label: t('storePage.browse'), to: '/' }} />;
+    if (q.error instanceof ApiError && q.error.status === 404) return <EmptyState title={t('storePage.notFoundTitle')} body={t('storePage.notFoundBody')} action={{ label: t('storePage.browse'), to: '/discover' }} />;
     return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   }
   const s = q.data;

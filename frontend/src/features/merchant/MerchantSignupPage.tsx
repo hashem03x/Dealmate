@@ -86,7 +86,9 @@ export function MerchantSignupPage() {
   const errs = fieldErrors(t, m.error);
   const set = (k: keyof MerchantSignup) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: e.target.value });
 
-  if (user && !m.isSuccess) return <Navigate to={user.role === 'merchant' ? '/merchant' : '/'} replace />;
+  // Already signed in → the portal. Not while this form's own signup is finishing: `user` is set before the
+  // mutation reports success, and onSuccess sends the new merchant to connect their store.
+  if (user && !m.isPending && !m.isSuccess) return <Navigate to={user.role === 'merchant' ? '/merchant' : '/'} replace />;
 
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1.15fr' }, gap: { xs: 3, md: 6 }, py: { xs: 1, md: 4 }, alignItems: 'start' }}>

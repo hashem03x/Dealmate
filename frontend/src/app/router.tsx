@@ -1,33 +1,12 @@
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, CircularProgress, Typography } from '@mui/material';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createBrowserRouter, Link as RouterLink, useRouteError } from 'react-router';
-import { AdminGroupPage, AdminHome, AdminStorePage } from '../features/admin/AdminPages';
-import { AdminDemandStorePage, AdminPrelaunchGroupPage } from '../features/admin/AdminDemand';
+import { createBrowserRouter, Link as RouterLink, useRouteError, type RouteObject } from 'react-router';
 import { ForgotPasswordPage, LoginPage, RegisterPage, RequireAdmin, RequireAuth, ResetPasswordPage, VerifyEmailPage } from '../features/auth/AuthPages';
-import { CreateGroupPage } from '../features/deals/CreateGroupPage';
-import {
-  MerchantAccount,
-  MerchantBadge,
-  MerchantGroupDetail,
-  MerchantGroups,
-  MerchantIntegration,
-  MerchantOnboarding,
-  MerchantOverview,
-  MerchantPortal,
-  MerchantStoreSetup,
-  RequireMerchant,
-} from '../features/merchant/MerchantPortal';
-import { MerchantSignupPage } from '../features/merchant/MerchantSignupPage';
-import { StorePage } from '../features/merchant/StorePage';
-import { DiscoverPage } from '../features/feed/DiscoverPage';
-import { GroupPage } from '../features/groups/GroupPage';
-import { MyGroupsPage } from '../features/groups/MyGroupsPage';
-import { NotificationsPage } from '../features/notifications/NotificationsPage';
-import { OrderPage, OrdersPage } from '../features/orders/OrdersPages';
-import { PrelaunchCreatePage } from '../features/prelaunch/PrelaunchCreatePage';
-import { PrelaunchGroupPage } from '../features/prelaunch/PrelaunchGroupPage';
-import { ProfilePage } from '../features/profile/ProfilePage';
-import { AppLayout } from '../layouts/AppLayout';
+import { HowItWorksPage } from '../features/site/HowItWorksPage';
+import { LandingPage } from '../features/site/LandingPage';
+import { MerchantsPage } from '../features/site/MerchantsPage';
+import { PublicLayout, SiteColumn } from '../features/site/PublicLayout';
 
 function NotFound() {
   const { t } = useTranslation();
@@ -39,7 +18,7 @@ function NotFound() {
       <Typography color="text.secondary" sx={{ mt: 1, mb: 3 }}>
         {t('pages.notFoundBody')}
       </Typography>
-      <Button component={RouterLink} to="/" variant="contained">
+      <Button component={RouterLink} to="/discover" variant="contained">
         {t('pages.goDiscover')}
       </Button>
     </Box>
@@ -64,55 +43,103 @@ function RouteError() {
   );
 }
 
-const authed = (el: React.ReactNode) => <RequireAuth>{el}</RequireAuth>;
-const admin = (el: React.ReactNode) => <RequireAdmin>{el}</RequireAdmin>;
+/** Shown while the first application screen's code loads (public pages are in the main bundle). */
+function Loading() {
+  return (
+    <Box sx={{ minHeight: '60dvh', display: 'grid', placeItems: 'center' }}>
+      <CircularProgress aria-label="Loading" />
+    </Box>
+  );
+}
 
-export const router = createBrowserRouter([
+type Guard = 'auth' | 'admin';
+
+/**
+ * Route-level code splitting: an application screen's code loads only when someone opens it, so
+ * visitors of the public website never download the app. Guards wrap the screen exactly as before.
+ */
+function screen<M>(load: () => Promise<M>, pick: (m: M) => ComponentType, guard?: Guard): Pick<RouteObject, 'lazy'> {
+  return {
+    lazy: async () => {
+      const Screen = pick(await load());
+      if (guard === 'auth') return { Component: () => <RequireAuth><Screen /></RequireAuth> };
+      if (guard === 'admin') return { Component: () => <RequireAdmin><Screen /></RequireAdmin> };
+      return { Component: Screen };
+    },
+  };
+}
+
+const merchant = () => import('../features/merchant/MerchantPortal');
+const admin = () => import('../features/admin/AdminPages');
+const demand = () => import('../features/admin/AdminDemand');
+
+export const routes: RouteObject[] = [
   {
-    element: <AppLayout />,
     errorElement: <RouteError />,
+    hydrateFallbackElement: <Loading />,
     children: [
-      { path: '/', element: <DiscoverPage /> },
-      { path: '/login', element: <LoginPage /> },
-      { path: '/register', element: <RegisterPage /> },
-      { path: '/forgot-password', element: <ForgotPasswordPage /> },
-      { path: '/reset-password', element: <ResetPasswordPage /> },
-      { path: '/verify-email', element: <VerifyEmailPage /> },
-      { path: '/groups/:id', element: <GroupPage /> },
-      { path: '/prelaunch/start', element: authed(<PrelaunchCreatePage />) },
-      { path: '/prelaunch/:id', element: <PrelaunchGroupPage /> },
-      { path: '/stores/:slug', element: <StorePage /> },
-      { path: '/merchant/register', element: <MerchantSignupPage /> },
+      // Public website. `/` sends signed-in people (and the installed app) into DealMate: see PublicLayout.
       {
-        path: '/merchant',
-        element: (
-          <RequireMerchant>
-            <MerchantPortal />
-          </RequireMerchant>
-        ),
+        element: <PublicLayout />,
         children: [
-          { index: true, element: <MerchantOverview /> },
-          { path: 'store', element: <MerchantStoreSetup /> },
-          { path: 'integration', element: <MerchantIntegration /> },
-          { path: 'onboarding', element: <MerchantOnboarding /> },
-          { path: 'groups', element: <MerchantGroups /> },
-          { path: 'groups/:groupId', element: <MerchantGroupDetail /> },
-          { path: 'badge', element: <MerchantBadge /> },
-          { path: 'account', element: <MerchantAccount /> },
+          { path: '/', element: <LandingPage /> },
+          { path: '/merchants', element: <MerchantsPage /> },
+          { path: '/how-it-works', element: <HowItWorksPage /> },
+          {
+            element: <SiteColumn />,
+            children: [
+              { path: '/login', element: <LoginPage /> },
+              { path: '/register', element: <RegisterPage /> },
+              { path: '/forgot-password', element: <ForgotPasswordPage /> },
+              { path: '/reset-password', element: <ResetPasswordPage /> },
+              { path: '/merchant/register', ...screen(() => import('../features/merchant/MerchantSignupPage'), (m) => m.MerchantSignupPage) },
+            ],
+          },
         ],
       },
-      { path: '/start', element: authed(<CreateGroupPage />) },
-      { path: '/me/groups', element: authed(<MyGroupsPage />) },
-      { path: '/orders', element: authed(<OrdersPage />) },
-      { path: '/orders/:id', element: authed(<OrderPage />) },
-      { path: '/notifications', element: authed(<NotificationsPage />) },
-      { path: '/profile', element: authed(<ProfilePage />) },
-      { path: '/admin', element: admin(<AdminHome />) },
-      { path: '/admin/stores/:id', element: admin(<AdminStorePage />) },
-      { path: '/admin/groups/:id', element: admin(<AdminGroupPage />) },
-      { path: '/admin/demand/:id', element: admin(<AdminDemandStorePage />) },
-      { path: '/admin/prelaunch/:id', element: admin(<AdminPrelaunchGroupPage />) },
-      { path: '*', element: <NotFound /> },
+      // The DealMate application.
+      {
+        lazy: async () => ({ Component: (await import('../layouts/AppLayout')).AppLayout }),
+        children: [
+          { path: '/discover', ...screen(() => import('../features/feed/DiscoverPage'), (m) => m.DiscoverPage) },
+          { path: '/verify-email', element: <VerifyEmailPage /> },
+          { path: '/groups/:id', ...screen(() => import('../features/groups/GroupPage'), (m) => m.GroupPage) },
+          { path: '/prelaunch/start', ...screen(() => import('../features/prelaunch/PrelaunchCreatePage'), (m) => m.PrelaunchCreatePage, 'auth') },
+          { path: '/prelaunch/:id', ...screen(() => import('../features/prelaunch/PrelaunchGroupPage'), (m) => m.PrelaunchGroupPage) },
+          { path: '/stores/:slug', ...screen(() => import('../features/merchant/StorePage'), (m) => m.StorePage) },
+          {
+            path: '/merchant',
+            lazy: async () => {
+              const { RequireMerchant, MerchantPortal } = await merchant();
+              return { Component: () => <RequireMerchant><MerchantPortal /></RequireMerchant> };
+            },
+            children: [
+              { index: true, ...screen(merchant, (m) => m.MerchantOverview) },
+              { path: 'store', ...screen(merchant, (m) => m.MerchantStoreSetup) },
+              { path: 'integration', ...screen(merchant, (m) => m.MerchantIntegration) },
+              { path: 'onboarding', ...screen(merchant, (m) => m.MerchantOnboarding) },
+              { path: 'groups', ...screen(merchant, (m) => m.MerchantGroups) },
+              { path: 'groups/:groupId', ...screen(merchant, (m) => m.MerchantGroupDetail) },
+              { path: 'badge', ...screen(merchant, (m) => m.MerchantBadge) },
+              { path: 'account', ...screen(merchant, (m) => m.MerchantAccount) },
+            ],
+          },
+          { path: '/start', ...screen(() => import('../features/deals/CreateGroupPage'), (m) => m.CreateGroupPage, 'auth') },
+          { path: '/me/groups', ...screen(() => import('../features/groups/MyGroupsPage'), (m) => m.MyGroupsPage, 'auth') },
+          { path: '/orders', ...screen(() => import('../features/orders/OrdersPages'), (m) => m.OrdersPage, 'auth') },
+          { path: '/orders/:id', ...screen(() => import('../features/orders/OrdersPages'), (m) => m.OrderPage, 'auth') },
+          { path: '/notifications', ...screen(() => import('../features/notifications/NotificationsPage'), (m) => m.NotificationsPage, 'auth') },
+          { path: '/profile', ...screen(() => import('../features/profile/ProfilePage'), (m) => m.ProfilePage, 'auth') },
+          { path: '/admin', ...screen(admin, (m) => m.AdminHome, 'admin') },
+          { path: '/admin/stores/:id', ...screen(admin, (m) => m.AdminStorePage, 'admin') },
+          { path: '/admin/groups/:id', ...screen(admin, (m) => m.AdminGroupPage, 'admin') },
+          { path: '/admin/demand/:id', ...screen(demand, (m) => m.AdminDemandStorePage, 'admin') },
+          { path: '/admin/prelaunch/:id', ...screen(demand, (m) => m.AdminPrelaunchGroupPage, 'admin') },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
     ],
   },
-]);
+];
+
+export const router = createBrowserRouter(routes);

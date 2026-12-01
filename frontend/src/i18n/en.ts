@@ -3,7 +3,10 @@
  * (checked by src/i18n/i18n.test.ts) and TypeScript checks every `t()` call against it.
  * Merchant-provided content (product names, offer text, store names) is never translated.
  */
+import site from './site.en';
+
 const en = {
+  site,
   common: {
     back: 'Back',
     cancel: 'Cancel',

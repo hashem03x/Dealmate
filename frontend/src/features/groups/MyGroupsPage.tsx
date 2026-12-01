@@ -151,7 +151,7 @@ export function MyGroupsPage() {
           <EmptyState
             title={t(`myGroups.empty${emptyKey}Title`)}
             body={t(`myGroups.empty${emptyKey}Body`)}
-            action={tab === 'active' && role !== 'joined' ? { label: t('nav.startGroup'), to: '/start' } : { label: t('myGroups.discover'), to: '/' }}
+            action={tab === 'active' && role !== 'joined' ? { label: t('nav.startGroup'), to: '/start' } : { label: t('myGroups.discover'), to: '/discover' }}
           />
         )
       ) : tab === 'active' ? (

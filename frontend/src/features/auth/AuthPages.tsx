@@ -225,7 +225,7 @@ export function VerifyEmailPage() {
       {m.isSuccess && (
         <Stack spacing={2}>
           <Alert severity="success">{t('auth.verified')}</Alert>
-          <Button component={RouterLink} to="/" variant="contained">
+          <Button component={RouterLink} to="/discover" variant="contained">
             {t('auth.discoverGroups')}
           </Button>
         </Stack>

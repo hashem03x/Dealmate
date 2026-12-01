@@ -29,11 +29,19 @@ export const tokens = {
 
 const FONT = '"Readex Pro", "Segoe UI", system-ui, -apple-system, sans-serif';
 
+/** Optional typefaces; the public website passes its own, the app keeps the defaults. */
+export interface ThemeFonts {
+  body: string;
+  /** Headings h1–h4. Defaults to `body`. */
+  display?: string;
+}
+
 /**
  * Theme factory. `direction` drives MUI's RTL support (paired with the RTL Emotion cache in
  * i18n/LocaleProvider). Arabic is a connected script, so negative letter-spacing is LTR-only.
  */
-export function createAppTheme(direction: 'ltr' | 'rtl' = 'ltr') {
+export function createAppTheme(direction: 'ltr' | 'rtl' = 'ltr', fonts: ThemeFonts = { body: FONT }) {
+  const display = fonts.display ?? fonts.body;
   const track = (v: string) => (direction === 'rtl' ? 0 : v);
   // Arabic glyphs have tall ascenders/descenders and diacritics: give lines more room.
   const lh = (ltr: number, rtl: number) => (direction === 'rtl' ? rtl : ltr);
@@ -53,12 +61,12 @@ export function createAppTheme(direction: 'ltr' | 'rtl' = 'ltr') {
   shape: { borderRadius: tokens.radius.md },
   breakpoints: { values: { xs: 0, sm: 600, md: 900, lg: 1200, xl: 1440 } },
   typography: {
-    fontFamily: FONT,
+    fontFamily: fonts.body,
     // Scale: 12 · 14 · 16 · 18 · 22 · 28 · 36 (≈1.25 ratio)
-    h1: { fontSize: '2.25rem', fontWeight: 600, lineHeight: lh(1.15, 1.35), letterSpacing: track('-0.02em') },
-    h2: { fontSize: '1.75rem', fontWeight: 600, lineHeight: lh(1.2, 1.4), letterSpacing: track('-0.015em') },
-    h3: { fontSize: '1.375rem', fontWeight: 600, lineHeight: lh(1.25, 1.45), letterSpacing: track('-0.01em') },
-    h4: { fontSize: '1.125rem', fontWeight: 600, lineHeight: lh(1.35, 1.5) },
+    h1: { fontFamily: display, fontSize: '2.25rem', fontWeight: 600, lineHeight: lh(1.15, 1.35), letterSpacing: track('-0.02em') },
+    h2: { fontFamily: display, fontSize: '1.75rem', fontWeight: 600, lineHeight: lh(1.2, 1.4), letterSpacing: track('-0.015em') },
+    h3: { fontFamily: display, fontSize: '1.375rem', fontWeight: 600, lineHeight: lh(1.25, 1.45), letterSpacing: track('-0.01em') },
+    h4: { fontFamily: display, fontSize: '1.125rem', fontWeight: 600, lineHeight: lh(1.35, 1.5) },
     h5: { fontSize: '1rem', fontWeight: 600, lineHeight: 1.4 },
     h6: { fontSize: '0.875rem', fontWeight: 600, lineHeight: 1.4 },
     body1: { fontSize: '1rem', lineHeight: lh(1.55, 1.75) },

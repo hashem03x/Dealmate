@@ -10,6 +10,19 @@ npm run build      # type-check + production build into dist/
 npm run lint
 ```
 
+## Public website and the app
+* `/`, `/merchants`, `/how-it-works`, plus sign-in/registration pages, are the public website
+  (`src/features/site`, `PublicLayout`). It uses Quantico for Latin text, Reem Kufi for large Arabic
+  headings and Readex Pro for Arabic text; the app keeps its own theme.
+* `/` is the landing page only for visitors who aren't signed in: signed-in customers go to `/discover`
+  (the deals feed, formerly at `/`), merchants to `/merchant`, and the installed app (`/?source=pwa`) opens
+  `/discover`. `/merchants` and `/how-it-works` stay reachable when signed in.
+* Application screens are code-split (`lazy` routes in `src/app/router.tsx`), so website visitors don't
+  download them.
+* Website copy lives in `src/i18n/site.en.ts` / `site.ar.ts` (under `site.*`); page metadata in
+  `src/features/site/meta.ts`, shared with the build (see `vite.config.ts`). `?lang=en|ar` in the address
+  selects the language.
+
 ## Internationalisation
 * Strings live in `src/i18n/en.ts` (source of truth, typed) and `src/i18n/ar.ts`. TypeScript rejects
   unknown keys; `src/i18n/i18n.test.ts` fails if Arabic misses a key, a plural form or an

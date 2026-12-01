@@ -14,8 +14,23 @@ declare module 'i18next' {
   }
 }
 
-/** Saved choice, otherwise Arabic: DealMate is Arabic-first for the Egyptian market. */
+/** `?lang=en|ar` in the address (shared links, hreflang alternates of the public pages). */
+export function langFromUrl(): Lang | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('lang');
+    return v === 'en' || v === 'ar' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Language in the address, else the saved choice, otherwise Arabic: DealMate is Arabic-first for the Egyptian market. */
 export function initialLang(): Lang {
+  const fromUrl = langFromUrl();
+  if (fromUrl) {
+    rememberLang(fromUrl);
+    return fromUrl;
+  }
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'en' || saved === 'ar') return saved;

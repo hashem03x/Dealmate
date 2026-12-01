@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/merchants", "destination": "/merchants/index.html" },
+    { "source": "/how-it-works", "destination": "/how-it-works/index.html" },
     {
       "source": "/(.*)",
       "destination": "/index.html"

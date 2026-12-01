@@ -4,7 +4,10 @@
  * Must contain every key of en.ts — enforced by src/i18n/i18n.test.ts.
  * Plural nouns carry all six Arabic forms (zero, one, two, few, many, other).
  */
+import site from './site.ar';
+
 const ar = {
+  site,
   common: {
     back: 'رجوع',
     cancel: 'إلغاء',

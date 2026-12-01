@@ -43,7 +43,7 @@ import { tokens } from '../theme/theme';
 
 type NavKey = 'nav.discover' | 'nav.startGroup' | 'nav.myGroups' | 'nav.orders' | 'nav.profile';
 const NAV: Array<{ to: string; label: NavKey; short?: 'nav.start' | 'nav.groupsShort'; icon: IconDefinition; auth?: boolean }> = [
-  { to: '/', label: 'nav.discover', icon: faCompass },
+  { to: '/discover', label: 'nav.discover', icon: faCompass },
   { to: '/start', label: 'nav.startGroup', short: 'nav.start', icon: faPlus, auth: true },
   { to: '/me/groups', label: 'nav.myGroups', short: 'nav.groupsShort', icon: faUserGroup, auth: true },
   { to: '/orders', label: 'nav.orders', icon: faBagShopping, auth: true },
@@ -75,7 +75,7 @@ function TopNavLink({ to, label }: { to: string; label: string }) {
 
 type BottomKey = 'nav.deals' | 'nav.myGroups' | 'nav.create' | 'nav.orders' | 'nav.account' | 'nav.dashboard' | 'nav.storeGroups' | 'nav.badge';
 const BOTTOM: Array<{ to: string; label: BottomKey; icon: IconDefinition; primary?: boolean }> = [
-  { to: '/', label: 'nav.deals', icon: faCompass },
+  { to: '/discover', label: 'nav.deals', icon: faCompass },
   { to: '/me/groups', label: 'nav.myGroups', icon: faUserGroup },
   { to: '/start', label: 'nav.create', icon: faPlus, primary: true },
   { to: '/orders', label: 'nav.orders', icon: faBagShopping },
@@ -83,7 +83,7 @@ const BOTTOM: Array<{ to: string; label: BottomKey; icon: IconDefinition; primar
 ];
 // Merchant accounts don't shop or start groups: their tab bar is the merchant portal.
 const MERCHANT_BOTTOM: typeof BOTTOM = [
-  { to: '/', label: 'nav.deals', icon: faCompass },
+  { to: '/discover', label: 'nav.deals', icon: faCompass },
   { to: '/merchant', label: 'nav.dashboard', icon: faStore, primary: true },
   { to: '/merchant/groups', label: 'nav.storeGroups', icon: faUserGroup },
   { to: '/merchant/badge', label: 'nav.badge', icon: faAward },
@@ -295,7 +295,7 @@ export function AppLayout() {
           ) : (
             <Stack direction="row" spacing={{ xs: 0.5, sm: 1 }} sx={{ alignItems: 'center' }}>
               {desktop && (
-                <Button component={RouterLink} to="/merchant/register" color="secondary" sx={{ whiteSpace: 'nowrap' }}>
+                <Button component={RouterLink} to="/merchants" color="secondary" sx={{ whiteSpace: 'nowrap' }}>
                   {t('nav.forMerchants')}
                 </Button>
               )}

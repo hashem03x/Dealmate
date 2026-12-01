@@ -6,14 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <script>
       try {
-        if (localStorage.getItem('dm_lang') === 'en') {
+        var urlLang = new URLSearchParams(location.search).get('lang');
+        if (urlLang === 'en' || (urlLang !== 'ar' && localStorage.getItem('dm_lang') === 'en')) {
           document.documentElement.lang = 'en';
           document.documentElement.dir = 'ltr';
         }
       } catch (e) {}
     </script>
+    <!-- seo:start (vite.config.ts rewrites this block for each public page) -->
     <title>DealMate</title>
     <meta name="description" content="بدل ما تشتري لوحدك، اتجمع مع ناس تانية وخدوا العرض مع بعض — وكل واحد يستلم طلبه على عنوانه." />
+    <!-- seo:end -->
     <meta name="theme-color" content="#F2F3EF" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -26,7 +29,7 @@
     <meta name="apple-mobile-web-app-title" content="DealMate" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Quantico:wght@400;700&family=Reem+Kufi:wght@500;700&family=Readex+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
       /* Shown until the app mounts (also the visual "splash" in installed mode). */
       #boot { position: fixed; inset: 0; display: grid; place-items: center; background: #f2f3ef; }

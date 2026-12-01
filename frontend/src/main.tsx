@@ -12,6 +12,9 @@ import { captureInstallPrompt, registerServiceWorker } from './pwa/pwa';
 import { ApiError } from './services/api';
 
 config.autoAddCss = false;
+// index.html carries the home page's title for crawlers and link previews; in the browser, pages
+// read "DealMate" unless they set their own (the public website does, per page and language).
+document.title = 'DealMate';
 captureInstallPrompt();
 registerServiceWorker();
 

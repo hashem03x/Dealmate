@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Lang } from '../../i18n';
+import { langFromUrl, type Lang } from '../../i18n';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { api, hasSessionHint, onSessionEvent, refreshSession, setAccessToken } from '../../services/api';
 import { connectSocket, disconnectSocket } from '../../services/socket';
@@ -52,7 +52,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (u: Me) => {
       setUser(u);
       setExpired(false);
-      if (u.locale && u.locale !== lang) setLang(u.locale);
+      // The account's language applies unless the address asks for one explicitly (?lang=…).
+      if (u.locale && u.locale !== lang && !langFromUrl()) setLang(u.locale);
     },
     [lang, setLang],
   );
