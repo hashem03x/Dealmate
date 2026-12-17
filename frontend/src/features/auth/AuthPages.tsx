@@ -1,13 +1,22 @@
 import { Alert, Box, Button, CircularProgress, Link, Stack, TextField, Typography } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { errorText, fieldErrors } from '../../i18n/errors';
 import { api } from '../../services/api';
 import { tokens } from '../../theme/theme';
 import type { Me } from '../../types';
 import { useAuth } from './AuthContext';
+
+/** Link to the privacy policy from a form: opens in a new tab so nothing typed is lost. Trans fills in the text. */
+export function PrivacyLink({ children }: { children?: ReactNode }) {
+  return (
+    <Link component={RouterLink} to="/privacy" target="_blank" rel="noopener" sx={{ fontWeight: 600 }}>
+      {children}
+    </Link>
+  );
+}
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
   return (
@@ -113,6 +122,9 @@ export function RegisterPage() {
         <TextField label={t('auth.email')} type="email" autoComplete="email" value={form.email} onChange={set('email')} error={!!errs.email} helperText={errs.email} required fullWidth slotProps={ltrInput} />
         <TextField label={t('auth.mobileOptional')} type="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} error={!!errs.phone} helperText={errs.phone} fullWidth slotProps={ltrInput} />
         <TextField label={t('auth.password')} type="password" autoComplete="new-password" value={form.password} onChange={set('password')} error={!!errs.password} helperText={errs.password ?? t('auth.passwordHelp')} required fullWidth slotProps={ltrInput} />
+        <Typography variant="body2" color="text.secondary">
+          <Trans i18nKey="auth.privacyNotice" components={{ privacy: <PrivacyLink /> }} />
+        </Typography>
         <Button type="submit" variant="contained" size="large" disabled={m.isPending}>
           {m.isPending ? t('auth.creating') : t('nav.createAccount')}
         </Button>

@@ -24,6 +24,7 @@ const site = {
     partner: 'انضم كشريك',
     merchantLogin: 'دخول التجار',
     copyright: '© {{year}} DealMate',
+    privacy: 'سياسة الخصوصية',
   },
   bundle: {
     label: 'مثال',

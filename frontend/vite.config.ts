@@ -70,7 +70,7 @@ const ROBOTS_DISALLOW = ['/merchant$', '/merchant/', '/admin', '/api/', '/me/', 
 
 /**
  * Public-website SEO without server rendering: index.html carries the home page's tags, and the build
- * writes a copy per public page (dist/merchants/index.html, dist/how-it-works/index.html) with that
+ * writes a copy per public page (dist/merchants/index.html, dist/how-it-works/index.html, dist/privacy/index.html) with that
  * page's own tags, plus sitemap.xml and robots.txt for the configured site URL (VITE_SITE_URL).
  * Social crawlers don't run JavaScript, so link previews depend on these static tags.
  */
@@ -94,7 +94,7 @@ function sitePages(site: string): Plugin {
       }
       const home = seoHead(site, SITE_META.home, false);
       if (!html.includes(home)) throw new Error('dist/index.html is missing the generated SEO tags');
-      for (const page of [SITE_META.merchants, SITE_META.how]) {
+      for (const page of [SITE_META.merchants, SITE_META.how, SITE_META.privacy]) {
         const dir = resolve(outDir, page.path.slice(1));
         mkdirSync(dir, { recursive: true });
         writeFileSync(resolve(dir, 'index.html'), html.replace(home, seoHead(site, page, true)));

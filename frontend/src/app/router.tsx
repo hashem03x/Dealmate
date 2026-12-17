@@ -1,7 +1,7 @@
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { createBrowserRouter, Link as RouterLink, useRouteError, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, Link as RouterLink, useLocation, useRouteError, type RouteObject } from 'react-router';
 import { ForgotPasswordPage, LoginPage, RegisterPage, RequireAdmin, RequireAuth, ResetPasswordPage, VerifyEmailPage } from '../features/auth/AuthPages';
 import { HowItWorksPage } from '../features/site/HowItWorksPage';
 import { LandingPage } from '../features/site/LandingPage';
@@ -52,6 +52,12 @@ function Loading() {
   );
 }
 
+/** The common alternative address of the privacy policy, keeping `?lang=`. */
+function ToPrivacy() {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: '/privacy', search }} replace />;
+}
+
 type Guard = 'auth' | 'admin';
 
 /**
@@ -85,6 +91,8 @@ export const routes: RouteObject[] = [
           { path: '/', element: <LandingPage /> },
           { path: '/merchants', element: <MerchantsPage /> },
           { path: '/how-it-works', element: <HowItWorksPage /> },
+          { path: '/privacy', ...screen(() => import('../features/site/privacy/PrivacyPage'), (m) => m.PrivacyPage) },
+          { path: '/privacy-policy', element: <ToPrivacy /> },
           {
             element: <SiteColumn />,
             children: [

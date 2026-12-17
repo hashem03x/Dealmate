@@ -3,7 +3,7 @@
  * (vite.config.ts writes a static HTML file per page so link previews work without JavaScript).
  * Plain data only: this file is also loaded by the Vite config.
  */
-export type SitePage = 'home' | 'merchants' | 'how';
+export type SitePage = 'home' | 'merchants' | 'how' | 'privacy';
 export type SiteLang = 'ar' | 'en';
 
 export const DEFAULT_SITE_URL = 'https://www.dealmate-eg.com';
@@ -52,10 +52,22 @@ export const SITE_META: Record<SitePage, PageMeta> = {
       en: 'From finding an offer to filling the group: how to start or join a group, pick your own size and colour, and how partner stores differ from Pre-Launch Groups.',
     },
   },
+  privacy: {
+    path: '/privacy',
+    image: '/site/og-home.png',
+    title: {
+      ar: 'سياسة الخصوصية | DealMate',
+      en: 'Privacy Policy | DealMate',
+    },
+    description: {
+      ar: 'البيانات التي يجمعها DealMate من المتسوقين والتجار والمتاجر المربوطة، ولماذا نستخدمها، ومع من نشاركها، وحقوقك وفق قانون حماية البيانات الشخصية المصري.',
+      en: 'What personal data DealMate collects from shoppers, merchants and connected stores, why we use it, who we share it with, and your rights under Egypt’s data protection law.',
+    },
+  },
 };
 
 /** Paths listed in the sitemap, in priority order. */
-export const SITEMAP_PATHS = ['/', '/merchants', '/how-it-works', '/discover', '/merchant/register', '/register'];
+export const SITEMAP_PATHS = ['/', '/merchants', '/how-it-works', '/discover', '/merchant/register', '/register', '/privacy'];
 
 /** Language-specific address of a page: Arabic is the default at the clean URL. */
 export const localizedUrl = (site: string, path: string, lang: SiteLang) => `${site}${path}${lang === 'en' ? '?lang=en' : ''}`;

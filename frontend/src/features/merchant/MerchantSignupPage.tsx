@@ -17,12 +17,13 @@ import {
 } from '@mui/material';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { Navigate, Link as RouterLink, useNavigate } from 'react-router';
 import { errorText, fieldErrors } from '../../i18n/errors';
 import { useLocale } from '../../i18n/LocaleProvider';
 import { tokens } from '../../theme/theme';
 import { useAuth, type MerchantSignup } from '../auth/AuthContext';
+import { PrivacyLink } from '../auth/AuthPages';
 import { COUNTRIES, countryName } from './merchant';
 
 const ltrInput = { htmlInput: { dir: 'ltr' } } as const;
@@ -181,7 +182,11 @@ export function MerchantSignupPage() {
           <Box>
             <FormControlLabel
               control={<Checkbox checked={form.acceptTerms} onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })} />}
-              label={<Typography variant="body2">{t('merchantSignup.acceptTerms')}</Typography>}
+              label={
+                <Typography variant="body2">
+                  <Trans i18nKey="merchantSignup.acceptTerms" components={{ privacy: <PrivacyLink /> }} />
+                </Typography>
+              }
             />
             {errs.acceptTerms && <FormHelperText error>{errs.acceptTerms}</FormHelperText>}
           </Box>

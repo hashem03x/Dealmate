@@ -17,6 +17,8 @@ import { SITE_FONTS, SiteTheme } from './ui';
 export const appHomeFor = (user: Pick<Me, 'role'>) => (user.role === 'merchant' ? '/merchant' : '/discover');
 
 const YEAR = new Date().getFullYear();
+/** DealMate's contact address, also named in the privacy policy (policy.en.ts / policy.ar.ts). */
+const CONTACT_EMAIL = 'dealmateeg@gmail.com';
 
 const NAV = [
   { to: '/', key: 'site.nav.home' },
@@ -244,9 +246,17 @@ function SiteFooter() {
             ...guest([['/login', t('site.footer.merchantLogin')]]),
           ])}
         </Box>
-        <Typography variant="body2" sx={{ mt: 6, pt: 3, borderTop: '1px solid rgba(255,255,255,.14)', color: 'rgba(255,255,255,.6)' }}>
-          {t('site.footer.copyright', { year: YEAR })}
-        </Typography>
+        <Stack direction="row" sx={{ mt: 6, pt: 3, borderTop: '1px solid rgba(255,255,255,.14)', flexWrap: 'wrap', columnGap: 3, rowGap: 1 }}>
+          <Typography variant="body2" sx={{ color: 'rgba(255,255,255,.6)' }}>
+            {t('site.footer.copyright', { year: YEAR })}
+          </Typography>
+          <Typography variant="body2" component={RouterLink} to="/privacy" sx={linkSx}>
+            {t('site.footer.privacy')}
+          </Typography>
+          <Typography variant="body2" component="a" href={`mailto:${CONTACT_EMAIL}`} dir="ltr" sx={{ ...linkSx, unicodeBidi: 'isolate' }}>
+            {CONTACT_EMAIL}
+          </Typography>
+        </Stack>
       </Container>
     </Box>
   );

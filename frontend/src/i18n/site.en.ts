@@ -25,6 +25,7 @@ const site = {
     partner: 'Become a partner',
     merchantLogin: 'Merchant log in',
     copyright: '© {{year}} DealMate',
+    privacy: 'Privacy Policy',
   },
   bundle: {
     label: 'Example',

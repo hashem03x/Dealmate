@@ -147,8 +147,8 @@ instances and one `worker` to exercise the multi-instance paths. See the staging
 ### Frontend
 * `cd frontend && npm ci && npm run build` → static files in `frontend/dist/`.
 * Serve from a CDN/static host with SPA fallback to `index.html`.
-* **Public website** (`/`, `/merchants`, `/how-it-works`): the build writes `dist/merchants/index.html` and
-  `dist/how-it-works/index.html` with each page's own title, description, canonical, hreflang and Open Graph
+* **Public website** (`/`, `/merchants`, `/how-it-works`, `/privacy`): the build writes `dist/merchants/index.html`,
+  `dist/how-it-works/index.html` and `dist/privacy/index.html` with each page's own title, description, canonical, hreflang and Open Graph
   tags (link previews don't run JavaScript), plus `dist/sitemap.xml` and `dist/robots.txt`. Hosts must serve
   those files before the SPA fallback (`frontend/vercel.json` does). Absolute URLs use `VITE_SITE_URL`
   (build time; default `https://www.dealmate-eg.com`). Set it if the site moves to another domain.
