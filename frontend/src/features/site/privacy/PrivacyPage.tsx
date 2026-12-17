@@ -6,23 +6,9 @@ import { usePageMeta } from '../seo';
 import { SpotList, useDisplay } from '../ui';
 import ar from './policy.ar';
 import en from './policy.en';
-import { pendingItems, type Block, type PolicyDoc } from './types';
+import type { Block, PolicyDoc } from './types';
 
 const POLICIES: Record<'ar' | 'en', PolicyDoc> = { ar, en };
-
-/** An undecided item: the same dashed saffron edge the site uses for an open spot. */
-function Pending({ label, text }: { label: string; text: string }) {
-  return (
-    <Box sx={{ my: 2, px: 2, py: 1.5, borderRadius: '10px', border: `1.5px dashed ${tokens.saffron}`, bgcolor: tokens.saffronTint }}>
-      <Typography component="span" variant="body2" sx={{ display: 'block', fontWeight: 700, color: tokens.ink, mb: 0.25 }}>
-        {label}
-      </Typography>
-      <Typography component="span" variant="body2" sx={{ display: 'block', color: tokens.ink }}>
-        {text}
-      </Typography>
-    </Box>
-  );
-}
 
 const EMAIL = /([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/;
 
@@ -39,7 +25,7 @@ function withEmails(text: string) {
   );
 }
 
-function Blocks({ blocks, doc }: { blocks: Block[]; doc: PolicyDoc }) {
+function Blocks({ blocks }: { blocks: Block[] }) {
   const d = useDisplay();
   return (
     <>
@@ -56,7 +42,6 @@ function Blocks({ blocks, doc }: { blocks: Block[]; doc: PolicyDoc }) {
               <SpotList items={b.list} dense />
             </Box>
           );
-        if ('pending' in b) return <Pending key={i} label={doc.pendingLabel} text={b.pending} />;
         return (
           <Typography key={i} sx={{ my: 2 }}>
             {withEmails(b.p)}
@@ -72,10 +57,7 @@ export function PrivacyPage() {
   const d = useDisplay();
   usePageMeta('privacy');
   const doc = POLICIES[lang === 'ar' ? 'ar' : 'en'];
-  const draft = pendingItems(doc).length > 0;
-  const date = doc.effectiveDate
-    ? new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${doc.effectiveDate}T00:00:00`))
-    : null;
+  const date = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${doc.effectiveDate}T00:00:00`));
 
   return (
     <Container maxWidth="lg" sx={{ pt: { xs: 4, md: 8 }, pb: { xs: 8, md: 12 } }}>
@@ -84,17 +66,9 @@ export function PrivacyPage() {
           {doc.title}
         </Typography>
         <Typography variant="body2" sx={{ mt: 2, color: tokens.inkMuted }}>
-          {doc.effective}: {date ?? doc.pendingLabel}
+          {doc.effective}: <time dateTime={doc.effectiveDate}>{date}</time>
         </Typography>
         <Typography sx={{ mt: 2.5, fontSize: { xs: '1.0625rem', md: '1.125rem' }, color: tokens.inkMuted }}>{doc.intro}</Typography>
-        {draft && (
-          <Box role="note" sx={{ mt: 3, p: 2.5, borderRadius: '12px', border: `1.5px dashed ${tokens.saffron}`, bgcolor: tokens.saffronTint }}>
-            <Typography sx={{ fontWeight: 700 }}>{doc.draft.title}</Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>
-              {doc.draft.body}
-            </Typography>
-          </Box>
-        )}
       </Box>
 
       <Box sx={{ display: 'grid', gap: { xs: 5, md: 8 }, gridTemplateColumns: { md: 'minmax(0, 3fr) minmax(0, 8fr)' }, alignItems: 'start' }}>
@@ -125,7 +99,7 @@ export function PrivacyPage() {
                   {s.title}
                 </Box>
               </Typography>
-              <Blocks blocks={s.blocks} doc={doc} />
+              <Blocks blocks={s.blocks} />
             </Box>
           ))}
         </Box>

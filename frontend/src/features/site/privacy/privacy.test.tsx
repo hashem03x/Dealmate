@@ -8,7 +8,7 @@ import { PublicLayout } from '../PublicLayout';
 import ar from './policy.ar';
 import en from './policy.en';
 import { PrivacyPage } from './PrivacyPage';
-import { pendingItems, type Block } from './types';
+import type { Block } from './types';
 
 const auth = { user: null, changeLanguage: vi.fn() };
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => auth }));
@@ -53,16 +53,12 @@ describe('privacy policy page', () => {
     cleanup();
   });
 
-  it('renders every section, and marks every undecided item while it is a draft', () => {
+  it('renders every section with its effective date', () => {
     renderPrivacy();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Privacy Policy');
     const article = screen.getByRole('article');
     expect(within(article).getAllByRole('heading', { level: 2 })).toHaveLength(14);
-    const pending = pendingItems(en);
-    expect(pending.length).toBeGreaterThan(0);
-    expect(screen.getByRole('note')).toHaveTextContent('Draft under review');
-    // One marker per undecided item, plus the effective date shown as "To be confirmed".
-    expect(within(article).getAllByText('To be confirmed')).toHaveLength(pending.length - (en.effectiveDate ? 0 : 1));
+    expect(screen.getByText('17 December 2026')).toHaveAttribute('datetime', '2026-12-17');
     expect(screen.getByRole('link', { name: /Who we are/ })).toHaveAttribute('href', '/privacy#who');
     expect(within(article).getAllByRole('link', { name: 'dealmateeg@gmail.com' })[0]).toHaveAttribute('href', 'mailto:dealmateeg@gmail.com');
     expect(document.title).toBe('Privacy Policy | DealMate');

@@ -1,8 +1,8 @@
 import type { PolicyDoc } from './types';
 
 /**
- * Written from what the website shows and what the code does (reviewed 17 Dec 2026). Facts that
- * neither can establish are `pending`. Keep policy.ar.ts in step: same sections, same order.
+ * Written from what the website shows, what the code does (reviewed 17 Dec 2026) and DealMate’s own
+ * answers. Keep policy.ar.ts in step: same sections, same order.
  */
 const policy: PolicyDoc = {
   title: 'Privacy Policy',
@@ -10,22 +10,14 @@ const policy: PolicyDoc = {
     'This policy explains what personal data DealMate collects, why we use it, who we share it with and what you can do about it. It covers shoppers, merchants and their connected stores, and people who send us their details through a DealMate form on Facebook or Instagram.',
   contents: 'Contents',
   effective: 'Effective date',
-  effectiveDate: null,
-  effectivePending: 'The date this policy takes effect.',
-  pendingLabel: 'To be confirmed',
-  draft: {
-    title: 'Draft under review',
-    body: 'This policy is not in effect yet. The items marked “To be confirmed” are still being decided and will be completed before it is published.',
-  },
+  effectiveDate: '2026-12-17',
   sections: [
     {
       id: 'who',
       title: 'Who we are',
       blocks: [
         { p: 'DealMate is a group-buying service for online stores in Egypt, available at dealmate-eg.com and as an installable web app. In this policy, “DealMate”, “we” and “us” mean the company that runs it.' },
-        { pending: 'The company’s legal name, commercial registration number and registered address.' },
         { p: 'For privacy questions and requests, email dealmateeg@gmail.com.' },
-        { pending: 'Whether DealMate has a data protection officer.' },
       ],
     },
     {
@@ -115,8 +107,6 @@ const policy: PolicyDoc = {
             'To meet our legal obligations.',
           ],
         },
-        { pending: 'The legal basis for each of these uses under Egypt’s Personal Data Protection Law.' },
-        { pending: 'How we follow up lead form submissions (phone call, WhatsApp, SMS or email), and where lead data is kept after we receive it from Meta.' },
         { p: 'DealMate connects only Shopify and WooCommerce stores today. If you tell us you use another platform or don’t have an online store yet, we still contact you to work out a solution together.' },
       ],
     },
@@ -135,7 +125,6 @@ const policy: PolicyDoc = {
             'Authorities, when the law requires it.',
           ],
         },
-        { pending: 'The provider we use to send account emails, such as email verification and password reset messages.' },
       ],
     },
     {
@@ -144,7 +133,6 @@ const policy: PolicyDoc = {
       blocks: [
         { p: 'Some of the providers above, including Meta, Google and Vercel, are international companies that may process data outside Egypt.' },
         { p: 'Our servers and database are located in Frankfurt, Germany, so the personal data we hold is stored outside Egypt.' },
-        { pending: 'DealMate’s licence and cross-border transfer permit status with Egypt’s Personal Data Protection Center.' },
       ],
     },
     {
@@ -161,7 +149,6 @@ const policy: PolicyDoc = {
             'When a store asks us through Shopify to erase a customer’s data, we remove that customer’s name, contact details and address from the orders DealMate sent to that store. Amounts, items and order references are kept for accounting.',
           ],
         },
-        { pending: 'How long we keep lead form submissions that don’t lead to a partnership, and server logs.' },
       ],
     },
     {
@@ -199,7 +186,6 @@ const policy: PolicyDoc = {
         },
         { p: 'In DealMate you can already edit your name, phone number, language and photo in your profile, manage your saved addresses, leave a group while it is still open, and turn browser notifications on or off. There is no self-service way yet to delete your account or download your data: email us to do either.' },
         { p: 'Send requests to dealmateeg@gmail.com.' },
-        { pending: 'How quickly we respond to requests.' },
         { p: 'You can also complain to Egypt’s Personal Data Protection Center.' },
       ],
     },
@@ -222,7 +208,6 @@ const policy: PolicyDoc = {
       title: 'Marketing messages',
       blocks: [
         { p: 'DealMate doesn’t send marketing messages today. The notifications you receive are about your account, your groups and your orders.' },
-        { pending: 'Whether we will send marketing messages to users or to people who send us a lead form, and how to opt out.' },
       ],
     },
     {
